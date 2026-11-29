@@ -43,7 +43,7 @@
               <tr>
                 <td><code><%= student.prn %></code></td>
                 <td><strong><%= student.name %></strong></td>
-                <td><%= student.department %></td>
+                <td><%= departmentName(student.department) %></td>
                 <td><%= Number(student.cgpa || 0).toFixed(2) %></td>
                 <td>
                   <% const currentCourse = courses.find(course => student.allotment && course.id === student.allotment.courseId); %>
