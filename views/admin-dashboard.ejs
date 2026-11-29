@@ -19,15 +19,7 @@
     <div class="stat-info">
       <span class="stat-value" data-count="<%= stats.totalStudents %>"><%= stats.totalStudents %></span>
       <span class="stat-label">Total Students</span>
-      <span class="stat-sub"><%= stats.registered %> registered</span>
-    </div>
-  </div>
-  <div class="stat-card amber">
-    <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg></div>
-    <div class="stat-info">
-      <span class="stat-value" data-count="<%= stats.pending %>"><%= stats.pending %></span>
-      <span class="stat-label">Pending Approvals</span>
-      <span class="stat-sub">Awaiting review</span>
+      <span class="stat-sub">Added by administrators</span>
     </div>
   </div>
   <div class="stat-card green">
@@ -71,7 +63,7 @@
         <% deptStats.forEach(dept => { const pct = dept.total > 0 ? Math.round((dept.active / dept.total) * 100) : 0; %>
         <div class="dept-row">
           <div class="dept-row-top">
-            <span class="dept-name"><%= dept.name %> <span class="text-muted text-xs">(<%= dept.code %>)</span></span>
+            <span class="dept-name"><%= dept.name %></span>
             <div class="dept-badges">
               <span class="dept-mini-badge active"><%= dept.active %> active</span>
               <% if (dept.pending) { %><span class="dept-mini-badge pending"><%= dept.pending %> pending</span><% } %>
@@ -97,13 +89,13 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Course</th><th>Dept</th><th>1st Choice</th><th>Total Prefs</th><th>Seated</th><th>Capacity</th><th style="min-width:120px">Utilization</th></tr>
+              <tr><th>Course</th><th>Department</th><th>1st Choice</th><th>Total Prefs</th><th>Seated</th><th>Capacity</th><th style="min-width:120px">Utilization</th></tr>
             </thead>
             <tbody>
               <% courseStats.forEach(c => { %>
               <tr>
                 <td><strong><%= c.name %></strong><small><%= c.id %></small></td>
-                <td><%= c.offeredBy %></td>
+                <td><%= c.offeredByName %></td>
                 <td><span class="rank-badge"><%= c.firstChoice %></span></td>
                 <td><%= c.totalPrefs %></td>
                 <td><%= c.seated %></td>
@@ -122,31 +114,6 @@
       </div>
     </div>
 
-    <!-- Pending Approvals -->
-    <div class="card">
-      <div class="card-header">
-        <h2>Pending Approvals</h2>
-        <a href="/admin/registration-requests" class="btn btn-ghost btn-sm">Review registrations <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></a>
-      </div>
-      <div class="card-body">
-        <% if (!pending.length) { %>
-          <div class="empty">No registrations are waiting for review.</div>
-        <% } else { %>
-          <% pending.forEach(s => { %>
-          <div class="approval-item">
-            <div class="approval-info">
-              <strong><%= s.name %></strong>
-              <small><%= s.prn %> · <%= s.department %> · CGPA <%= Number(s.cgpa).toFixed(2) %></small>
-            </div>
-            <div class="approval-actions">
-              <form method="post" action="/admin/students/<%= encodeURIComponent(s.prn) %>/approve"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-success btn-sm">Approve</button></form>
-              <form method="post" action="/admin/students/<%= encodeURIComponent(s.prn) %>/reject"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-danger btn-sm">Reject</button></form>
-            </div>
-          </div>
-          <% }) %>
-        <% } %>
-      </div>
-    </div>
 
   </div>
 
