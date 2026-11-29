@@ -17,8 +17,11 @@ function requireAdmin(req, res, next) {
 }
 function csrf(req, res, next) {
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString("hex");
-  res.locals.csrfToken = req.session.csrfToken;
-  if (req.method === "POST") {
+    res.locals.csrfToken = req.session.csrfToken;
+  // The roster upload is multipart/form-data, which the global body parser cannot read.
+  // That one route validates the token itself (verifyCsrf in src/studentImportExport.js, after multer).
+  const isRosterUpload = req.method === "POST" && req.originalUrl.split("?")[0] === "/admin/student-data/preview";
+  if (req.method === "POST" && !isRosterUpload) {
     const token = req.body && req.body._csrf;
     const expected = req.session.csrfToken;
     if (typeof token !== "string" || !expected || token.length !== expected.length ||
