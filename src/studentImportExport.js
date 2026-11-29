@@ -97,7 +97,7 @@ function studentExportRows(db) {
       PRN: student.prn, Roll_No: student.rollNo || "", Adm_No: student.admissionNo || "",
       Student_Name: student.name,
       Department: (db.departments.find(d => d.code === student.department) || {}).name || student.department,
-      Dept_Code: student.department, Mobile: student.mobile || "", Email: student.email || "",
+      Mobile: student.mobile || "", Email: student.email || "",
       CGPA: student.cgpa ?? "", Semester: student.semester ?? db.meta.semester,
       Academic_Year: student.academicYear || db.meta.academicYear,
       Account_Status: student.accountStatus,
@@ -179,11 +179,12 @@ router.get("/export", (req, res) => {
   const db = readDb(req);
   const dept = clean(req.query.department).toUpperCase();
   const status = clean(req.query.status).toUpperCase();
-  const rows = studentExportRows(db).filter(row => (!dept || row.Dept_Code === dept) && (!status || row.Account_Status === status));
+  const selectedDepartment = db.departments.find(item => item.code === dept);
+  const rows = studentExportRows(db).filter(row => (!dept || (selectedDepartment && row.Department === selectedDepartment.name)) && (!status || row.Account_Status === status));
   const format = clean(req.query.format).toLowerCase() === "csv" ? "csv" : "xlsx";
   const stamp = new Date().toISOString().slice(0,10);
   if (format === "csv") {
-    const headers = Object.keys(rows[0] || { PRN: "", Student_Name: "", Dept_Code: "" });
+    const headers = Object.keys(rows[0] || { PRN: "", Student_Name: "", Department: "" });
     const quote = value => '"' + safeCell(value).replace(/"/g, '""') + '"';
     const csv = [headers.map(quote).join(","), ...rows.map(row => headers.map(key => quote(row[key])).join(","))].join("\r\n");
     res.type("text/csv; charset=utf-8");
