@@ -6,6 +6,12 @@
     <h1>Student Management</h1>
     <p class="text-muted">Manage the student roster and account access. Students can sign in once their PRN is added here.</p>
   </div>
+  <div class="search-box">
+    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+    <input type="text" placeholder="Search students..." data-search-target="students-table">
+  </div>
+</div>
+
 <div class="card" style="margin-bottom:20px;">
   <div class="card-header"><h2>Add Student Account</h2></div>
   <div class="card-body">
@@ -17,11 +23,6 @@
       <div class="form-group"><label class="form-label" for="new-student-department">Department</label><select class="form-control" id="new-student-department" name="department" required><option value="">Select department</option><% departments.forEach(d => { %><option value="<%= d.code %>"><%= d.name %></option><% }) %></select></div>
       <div><button class="btn btn-primary" type="submit">Add Student</button></div>
     </form>
-  </div>
-</div>
-  <div class="search-box">
-    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
-    <input type="text" placeholder="Search students..." data-search-target="students-table">
   </div>
 </div>
 
