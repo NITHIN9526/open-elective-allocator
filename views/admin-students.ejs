@@ -4,7 +4,7 @@
   <div class="page-heading">
     <span class="eyebrow">ADMINISTRATION</span>
     <h1>Student Management</h1>
-    <p class="text-muted">Complete roster, registration and profile completion status.</p>
+    <p class="text-muted">Manage the student roster and account access. Students can sign in once their PRN is added here.</p>
   </div>
   <div class="search-box">
     <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
@@ -27,7 +27,7 @@
           <tr>
             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
             <td><strong><%= s.name %></strong></td>
-            <td><%= s.department %></td>
+            <td><%= departmentName(s.department) %></td>
             <td><%= Number(s.cgpa).toFixed(2) %></td>
             <td><span class="badge <%= s.accountStatus === 'ACTIVE' ? 'badge-success' : s.accountStatus === 'PENDING' ? 'badge-warning' : s.accountStatus === 'REJECTED' ? 'badge-danger' : 'badge-gray' %>"><%= s.accountStatus %></span></td>
             <td>
