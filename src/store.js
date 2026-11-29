@@ -18,7 +18,7 @@ const departments = [
   { code: "EL", name: "Electronics Engineering", studentCount: 0 },
   { code: "CM", name: "Computer Hardware Engineering", studentCount: 0 },
   { code: "IE", name: "Instrumentation Engineering", studentCount: 0 },
-  { code: "EE", name: "Electrical & Electronics Engineering", studentCount: 0 }
+  { code: "EE", name: "Electrical and Electronics Engineering", studentCount: 0 }
 ];
 
 function initialAdmins() {
