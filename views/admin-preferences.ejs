@@ -15,7 +15,7 @@
       <div class="pref-card-top">
         <div>
           <strong><%= row.student.name %></strong>
-          <small><%= row.student.prn %> · <%= row.student.department %> · CGPA <%= Number(row.student.cgpa).toFixed(2) %></small>
+          <small><%= row.student.prn %> · <%= departmentName(row.student.department) %> · CGPA <%= Number(row.student.cgpa).toFixed(2) %></small>
         </div>
         <span class="badge <%= row.student.accountStatus === 'ACTIVE' ? 'badge-success' : 'badge-warning' %>"><%= row.student.accountStatus %></span>
       </div>
