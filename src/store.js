@@ -79,6 +79,8 @@ function removeLegacyDemoData(db) {
     changed = true;
   }
 
+  // NOTE: the old cleanup that deleted "demo" courses by name/ID was removed because it
+  // also deleted real courses (e.g. "Introduction to IoT" or codes like OE-CE-501).
 
   const beforeAdmins = (db.admins || []).length;
   db.admins = (db.admins || []).filter(admin =>
@@ -107,6 +109,29 @@ function removeLegacyDemoData(db) {
 // ---------------------------------------------------------------------------
 // Storage backends
 // ---------------------------------------------------------------------------
+// The six Open Elective courses offered by the college (65 seats each).
+// Added once per database (tracked by db.meta.defaultCoursesSeeded); admins can edit or remove them afterwards.
+const defaultCourses = [
+  { id: "OE-CE-501", name: "Disaster Management", offeredBy: "CE" },
+  { id: "OE-ME-501", name: "Renewable Energy Technologies", offeredBy: "ME" },
+  { id: "OE-EL-501", name: "Concepts of IoT", offeredBy: "EL" },
+  { id: "OE-CM-501", name: "Introduction to IoT", offeredBy: "CM" },
+  { id: "OE-IE-501", name: "Mechatronics and Control", offeredBy: "IE" },
+  { id: "OE-EE-501", name: "Electric Vehicles & Traction", offeredBy: "EE" }
+];
+function seedDefaultCourses(db) {
+  db.meta ||= {};
+  if (db.meta.defaultCoursesSeeded) return false;
+  db.courses ||= [];
+  for (const course of defaultCourses) {
+    if (!db.courses.some(existing => existing.id === course.id)) {
+      db.courses.push({ ...course, capacity: 65, description: "" });
+    }
+  }
+  db.meta.defaultCoursesSeeded = true;
+  return true;
+}
+
 const fileBackend = {
   async begin() { return {}; },
   async load() {
@@ -121,7 +146,7 @@ const fileBackend = {
     fs.renameSync(temp, DB_FILE);
   },
   async save(_handle, db) { this.write(db); },
-  async finish() { }
+  async finish() {}
 };
 
 let schemaReady;
@@ -196,8 +221,9 @@ async function attachDb(req, res, next) {
     ctx.handle = await b.begin(!["GET", "HEAD", "OPTIONS"].includes(req.method));
     ctx.snapshot = await b.load(ctx.handle);
     if (removeLegacyDemoData(ctx.snapshot)) ctx.dirty = true;
+    if (seedDefaultCourses(ctx.snapshot)) ctx.dirty = true;
   } catch (error) {
-    if (ctx.handle) await b.finish(ctx.handle, false).catch(() => { });
+    if (ctx.handle) await b.finish(ctx.handle, false).catch(() => {});
     return next(error);
   }
   req.dbCtx = ctx;
@@ -214,7 +240,7 @@ async function attachDb(req, res, next) {
       () => originalEnd.apply(res, args),
       error => {
         console.error("Failed to save portal data:", error.message);
-        b.finish(ctx.handle, false).catch(() => { });
+        b.finish(ctx.handle, false).catch(() => {});
         res.statusCode = 500;
         res.removeHeader("Location");
         res.removeHeader("Content-Length");
@@ -229,7 +255,7 @@ async function attachDb(req, res, next) {
   res.on("close", () => {
     if (!ctx.done) {
       ctx.done = true;
-      b.finish(ctx.handle, false).catch(() => { });
+      b.finish(ctx.handle, false).catch(() => {});
     }
   });
   next();
