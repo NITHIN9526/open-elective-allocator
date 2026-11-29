@@ -27,9 +27,6 @@
       <a href="/admin" class="<%= currentPath === '/admin' ? 'active' : '' %>">
         <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#dashboard"></use></svg></span> Dashboard
       </a>
-      <a href="/admin/registration-requests" class="<%= currentPath.startsWith('/admin/registration-requests') ? 'active' : '' %>">
-        <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#check-circle"></use></svg></span> Registration Approvals
-      </a>
       <a href="/admin/students" class="<%= currentPath.startsWith('/admin/students') ? 'active' : '' %>">
         <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"></use></svg></span> Students
       </a>
@@ -105,7 +102,6 @@
 
     <nav class="brand-nav" aria-label="Main navigation">
       <a href="/login" <%= currentPath === '/login' ? 'aria-current="page"' : '' %>>Sign in</a>
-      <a href="/register" <%= currentPath === '/register' ? 'aria-current="page"' : '' %>>Student registration</a>
     </nav>
   </header>
 <% } %>
