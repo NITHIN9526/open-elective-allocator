@@ -439,6 +439,37 @@ app.get("/admin", requireAdmin, (req, res) => {
   res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, recentAudit });
 });
 
+app.get("/admin/students", requireAdmin, (req, res) => {
+  const db = readDb(req);
+  res.render("admin-students", { title: "Student management", students: db.students, departments: db.departments });
+});
+
+app.post("/admin/students", requireAdmin, loginLimiter, async (req, res) => {
+  const db = readDb(req);
+  const prn = String(req.body.prn || "").trim().toUpperCase();
+  const name = String(req.body.name || "").trim();
+  const department = String(req.body.department || "").trim().toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9/-]{2,39}$/.test(prn) || !name || name.length > 150 ||
+      !db.departments.some(item => item.code === department)) {
+    flash(req, "error", "Enter a valid PRN, student name and department.");
+    return res.redirect("/admin/students");
+  }
+  if (db.students.some(student => student.prn === prn)) {
+    flash(req, "error", "This PRN is already present in the student roster.");
+    return res.redirect("/admin/students");
+  }
+  const passwordHash = await bcrypt.hash("12345", 12);
+  db.students.push({
+    prn, name, department, rollNo: "", admissionNo: "", mobile: "", email: "",
+    cgpa: null, semester: db.meta.semester, passwordHash, accountStatus: "ACTIVE",
+    profileCompleted: false, createdAt: new Date().toISOString()
+  });
+  audit(db, req.session.user.username, "STUDENT_ACCOUNT_CREATED", prn + " added by administrator");
+  writeDb(db);
+  flash(req, "success", prn + " added. The student can now sign in with password 12345.");
+  res.redirect("/admin/students");
+});
+
 app.get("/admin/profile-requests", requireAdmin, (req, res) => {
   const db = readDb(req);
   const requests = (db.profileRequests || []).slice().sort((a,b) => new Date(b.requestedAt) - new Date(a.requestedAt));
