@@ -2,6 +2,8 @@ const express = require("express");
 const multer = require("multer");
 const XLSX = require("xlsx");
 const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
+const DEFAULT_STUDENT_PASSWORD = "12345";
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 
@@ -113,7 +115,7 @@ router.get("/", (req, res) => {
   const preview = req.session.studentImportPreview || null;
   res.render("admin-student-data", {
     title: "Student Data Import & Export", departments: db.departments,
-    stats: { total: db.students.length, departments: db.departments.length, pending: db.students.filter(s => s.accountStatus === "PENDING").length },
+    stats: { total: db.students.length, departments: db.departments.length, active: db.students.filter(s => s.accountStatus === "ACTIVE").length },
     preview, error: req.session.studentImportError || null
   });
   delete req.session.studentImportError;
@@ -132,7 +134,7 @@ router.post("/preview", upload.single("studentFile"), verifyCsrf, (req, res) => 
     res.redirect("/admin/student-data");
   }
 });
-router.post("/confirm", express.urlencoded({ extended: false }), verifyCsrf, (req, res) => {
+router.post("/confirm", express.urlencoded({ extended: false }), verifyCsrf, async (req, res) => {
   const preview = req.session.studentImportPreview;
   if (!preview || !Array.isArray(preview.valid)) {
     req.session.studentImportError = "Your import preview expired. Upload the file again.";
@@ -141,11 +143,15 @@ router.post("/confirm", express.urlencoded({ extended: false }), verifyCsrf, (re
   const db = readDb(req);
   let inserted = 0;
   let updated = 0;
+  const defaultPasswordHash = await bcrypt.hash(DEFAULT_STUDENT_PASSWORD, 12);
   preview.valid.forEach(record => {
     const existing = db.students.find(s => s.prn === record.prn);
     if (existing) {
       Object.assign(existing, {
         name: record.name, department: record.department,
+        accountStatus: "ACTIVE",
+        ...(!existing.passwordHash ? { passwordHash: defaultPasswordHash } : {}),
+        createdAt: existing.createdAt || new Date().toISOString(),
         ...(record.rollNo ? { rollNo: record.rollNo } : {}),
         ...(record.admissionNo ? { admissionNo: record.admissionNo } : {}),
         ...(record.mobile ? { mobile: record.mobile } : {}),
@@ -158,17 +164,17 @@ router.post("/confirm", express.urlencoded({ extended: false }), verifyCsrf, (re
         prn: record.prn, name: record.name, department: record.department,
         rollNo: record.rollNo || "", admissionNo: record.admissionNo || "",
         mobile: record.mobile || "", email: record.email || "", cgpa: record.cgpa,
-        semester: db.meta.semester, passwordHash: null, accountStatus: "NOT_REGISTERED",
-        profileCompleted: false, createdAt: null
+        semester: db.meta.semester, passwordHash: defaultPasswordHash, accountStatus: "ACTIVE",
+        profileCompleted: false, createdAt: new Date().toISOString()
       });
       inserted++;
     }
   });
   audit(db, req.session.user.username, "STUDENT_ROSTER_IMPORTED",
-    inserted + " new students added; " + updated + " existing student records updated; " + preview.errors.length + " invalid rows skipped");
+    inserted + " new student accounts created; " + updated + " existing student records updated; " + preview.errors.length + " invalid rows skipped");
   writeDb(db);
   delete req.session.studentImportPreview;
-  req.session.flash = { type: "success", message: "Import completed: " + inserted + " new students added, " + updated + " existing records updated, " + preview.errors.length + " invalid rows skipped." };
+  req.session.flash = { type: "success", message: "Import completed: " + inserted + " new student accounts created, " + updated + " existing records updated, " + preview.errors.length + " invalid rows skipped. New accounts use the default password 12345." };
   res.redirect("/admin/students");
 });
 router.post("/cancel", express.urlencoded({ extended: false }), verifyCsrf, (req, res) => {
