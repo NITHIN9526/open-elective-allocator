@@ -23,7 +23,7 @@
         <label class="form-label" for="new-course-dept">Offering department</label>
         <select class="form-control" id="new-course-dept" name="offeredBy" required>
           <option value="">Select department</option>
-          <% departments.forEach(d => { %><option value="<%= d.code %>"><%= d.code %> — <%= d.name %></option><% }) %>
+          <% departments.forEach(d => { %><option value="<%= d.code %>"><%= d.name %></option><% }) %>
         </select>
       </div>
       <div class="form-group">
@@ -50,7 +50,7 @@
     <div class="card-body">
       <span class="course-code"><%= c.id %></span>
       <h3><%= c.name %></h3>
-      <span class="text-xs text-muted">Offered by <%= c.offeredBy %></span>
+      <span class="text-xs text-muted">Offered by <%= departmentName(c.offeredBy) %></span>
 
       <div class="capacity-row">
         <div class="capacity-num"><span>Allocated</span><strong><%= c.used %></strong></div>
