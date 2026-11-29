@@ -411,6 +411,7 @@ app.get("/admin", requireAdmin, (req, res) => {
   const registered = db.students.filter(s => s.accountStatus !== "NOT_REGISTERED");
   const studentsWithPrefs = new Set(db.preferences.map(p => p.prn)).size;
   const allottedCount = db.allotments.filter(a => a.status === "PROPOSED" || a.status === "APPROVED").length;
+  const approvedCount = db.allotments.filter(a => a.status === "APPROVED").length;
 
   const stats = {
     totalStudents: db.students.length,
@@ -420,6 +421,8 @@ app.get("/admin", requireAdmin, (req, res) => {
     totalPreferences: db.preferences.length,
     studentsWithPrefs,
     allotted: allottedCount,
+    approvedAllotments: approvedCount,
+    allocationPct: db.students.length > 0 ? Math.round((allottedCount / db.students.length) * 100) : 0,
     unallocated: db.allotments.filter(a => a.status === "UNALLOCATED").length,
     totalCourses: db.courses.length,
     totalCapacity: db.courses.reduce((sum, c) => sum + c.capacity, 0)

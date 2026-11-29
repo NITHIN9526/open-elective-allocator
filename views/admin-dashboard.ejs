@@ -13,7 +13,7 @@
 </div>
 
 <!-- KPI Stat Cards -->
-<div class="stats-row">
+<div class="stats-row five">
   <div class="stat-card blue">
     <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"></use></svg></div>
     <div class="stat-info">
@@ -44,6 +44,14 @@
       <span class="stat-value" data-count="<%= stats.totalPreferences %>"><%= stats.totalPreferences %></span>
       <span class="stat-label">Total Preferences</span>
       <span class="stat-sub"><%= stats.allotted %> allotted</span>
+    </div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#award"></use></svg></div>
+    <div class="stat-info">
+      <span class="stat-value"><span data-count="<%= stats.allotted %>"><%= stats.allotted %></span><span class="stat-of">/ <%= stats.totalStudents %></span></span>
+      <span class="stat-label">Allocation Done</span>
+      <span class="stat-sub"><%= stats.allocationPct %>% of students · <%= stats.approvedAllotments %> approved</span>
     </div>
   </div>
 </div>

@@ -1165,3 +1165,10 @@ button, .btn, a { touch-action:manipulation; }
   .btn, button.btn { padding:9px 11px; font-size:12px; }
   .table-wrap table { min-width:580px; }
 }
+
+/* --- Dashboard: five stat cards in one row --- */
+.stats-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.stat-of { font-size: 14px; font-weight: 600; color: #718071; margin-left: 4px; }
+@media (max-width: 1400px) { .stats-row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .stats-row.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .stats-row.five { grid-template-columns: minmax(0, 1fr); } }
