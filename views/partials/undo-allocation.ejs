@@ -1,0 +1,12 @@
+<form method="post" action="/admin/allocation/undo" onsubmit="return confirm('Undo the last allocation change? Results will go back to how they were before it.');" style="display:grid;gap:6px;">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input type="hidden" name="from" value="<%= currentPath %>">
+  <button class="btn btn-secondary btn-full" type="submit" <%= undo ? "" : "disabled" %>>Undo last allocation change</button>
+  <small class="text-muted">
+    <% if (undo) { %>
+      Will undo: <%= undo.label %> (<%= undo.by %>, <%= new Date(undo.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) %>). Steps available: <%= undo.steps %>.
+    <% } else { %>
+      There is nothing to undo yet.
+    <% } %>
+  </small>
+</form>

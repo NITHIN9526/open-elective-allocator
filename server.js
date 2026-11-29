@@ -9,6 +9,7 @@ const bcrypt = require("bcryptjs");
 const config = require("./src/config");
 const { attachDb, readDb, writeDb, audit, usePostgres } = require("./src/store");
 const { requireAuth, requireStudent, requireAdmin, csrf } = require("./src/middleware");
+const { rememberAllocation, lastChange, undoAllocation, renameCourseInHistory } = require("./src/allocationHistory");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -480,7 +481,7 @@ app.get("/admin", requireAdmin, (req, res) => {
   });
 
   const recentAudit = db.audit.slice(0, 10);
-  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, recentAudit });
+  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, recentAudit, undo: lastChange(db) });
 });
 
 app.get("/admin/students", requireAdmin, (req, res) => {
@@ -707,6 +708,7 @@ app.post("/admin/courses/:id/edit", requireAdmin, (req, res) => {
   const previous = oldId + ": " + course.name + " (" + course.offeredBy + ")";
   Object.assign(course, { id: newId, name, offeredBy, capacity, description });
   // Keep saved preferences and allotments linked to the course when its code changes.
+  renameCourseInHistory(db, oldId, newId);
   [...db.preferences, ...db.allotments].forEach(row => { if (row.courseId === oldId) row.courseId = newId; });
   audit(db, req.session.user.username, "COURSE_UPDATED", previous + " -> " + newId + ": " + name + " (" + offeredBy + ")");
   writeDb(db);
@@ -769,6 +771,7 @@ app.post("/admin/preferences/toggle", requireAdmin, (req, res) => {
 app.post("/admin/allocation/run", requireAdmin, (req, res) => {
   const db = readDb(req);
   if (db.meta.preferencesOpen) { flash(req, "error", "Close preference submission before running allocation."); return res.redirect("/admin"); }
+  rememberAllocation(db, "Merit allocation run", req.session.user.username);
   db.allotments = [];
   const preferenceMap = new Map();
   db.preferences.forEach(p => {
@@ -819,6 +822,18 @@ app.post("/admin/allocation/run", requireAdmin, (req, res) => {
   res.redirect("/admin/allotments");
 });
 
+app.post("/admin/allocation/undo", requireAdmin, (req, res) => {
+  const db = readDb(req);
+  const pages = ["/admin", "/admin/allotments", "/admin/manual-allocation"];
+  const back = pages.includes(req.body.from) ? req.body.from : "/admin/allotments";
+  const result = undoAllocation(db);
+  if (result.error) { flash(req, "error", result.error); return res.redirect(back); }
+  audit(db, req.session.user.username, "ALLOCATION_UNDONE", result.undone);
+  writeDb(db);
+  flash(req, "success", "Undone: " + result.undone + ".");
+  res.redirect(back);
+});
+
 app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
   const db = readDb(req);
   const activeStudents = db.students
@@ -837,7 +852,8 @@ app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
   res.render("admin-manual-allocation", {
     title: "Manual Course Allocation",
     students: activeStudents,
-    courses: courseUsage
+    courses: courseUsage,
+    undo: lastChange(db)
   });
 });
 
@@ -871,6 +887,7 @@ app.post("/admin/manual-allocation/:prn", requireAdmin, (req, res) => {
     }
   }
 
+  rememberAllocation(db, "Manual allocation for " + student.prn, req.session.user.username);
   const now = new Date().toISOString();
   if (!allotment) {
     allotment = {
@@ -913,13 +930,14 @@ app.get("/admin/allotments", requireAdmin, (req, res) => {
     student: db.students.find(s => s.prn === a.prn),
     course: db.courses.find(c => c.id === a.courseId) || null
   })).sort((a,b) => (b.cgpa || 0) - (a.cgpa || 0));
-  res.render("admin-allotments", { title: "Allotment review", rows, status: db.meta.allocationStatus });
+  res.render("admin-allotments", { title: "Allotment review", rows, status: db.meta.allocationStatus, undo: lastChange(db) });
 });
 
 app.post("/admin/allotments/:prn/approve", requireAdmin, (req, res) => {
   const db = readDb(req);
   const row = db.allotments.find(a => a.prn === req.params.prn);
   if (!row || row.status !== "PROPOSED") { flash(req, "error", "Only proposed allotments can be approved."); return res.redirect("/admin/allotments"); }
+  rememberAllocation(db, "Approval for " + row.prn, req.session.user.username);
   row.status = "APPROVED";
   row.reviewedBy = req.session.user.username;
   row.reviewedAt = new Date().toISOString();
@@ -934,6 +952,7 @@ app.post("/admin/allotments/:prn/reject", requireAdmin, (req, res) => {
   const db = readDb(req);
   const row = db.allotments.find(a => a.prn === req.params.prn);
   if (!row || row.status !== "PROPOSED") { flash(req, "error", "Only proposed allotments can be rejected."); return res.redirect("/admin/allotments"); }
+  rememberAllocation(db, "Rejection for " + row.prn, req.session.user.username);
   row.status = "REJECTED";
   row.reviewedBy = req.session.user.username;
   row.reviewedAt = new Date().toISOString();

@@ -10,6 +10,8 @@
   <a href="/admin" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"></use></svg> Back to dashboard</a>
 </div>
 
+<div class="card mb-md"><div class="card-body" style="max-width:520px;"><%- include("partials/undo-allocation") %></div></div>
+
 <% if (!rows.length) { %>
   <div class="card"><div class="empty" style="padding:48px;">
     <div style="font-size:40px;margin-bottom:12px;"><svg class="icon" aria-hidden="true"><use href="/icons.svg#inbox"></use></svg></div>

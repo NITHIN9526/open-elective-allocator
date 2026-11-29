@@ -22,6 +22,7 @@ A Node.js, Express and EJS web application for managing student accounts, profil
 - Preference submission window control
 - Provisional and manual course allocation
 - Allotment review and audit log
+- Undo for the last 5 allocation changes
 
 ### HOD and tutor portal
 - Accounts created by an administrator, with data access chosen per person
