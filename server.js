@@ -67,6 +67,7 @@ app.use("/admin/student-data", require("./src/studentImportExport"));
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false });
 function flash(req, type, message) { req.session.flash = { type, message }; }
 function currentStudent(db, req) { return db.students.find(s => s.prn === req.session.user.prn); }
+function homeFor(user) { return user.role === "STUDENT" ? "/student" : user.role === "STAFF" ? "/staff" : "/admin"; }
 
 function requireCompletedProfile(req, res, next) {
   const db = readDb(req);
@@ -90,10 +91,10 @@ function requireCompletedProfile(req, res, next) {
   next();
 }
 
-app.get("/", (req, res) => res.redirect(req.session.user ? (req.session.user.role === "STUDENT" ? "/student" : "/admin") : "/login"));
+app.get("/", (req, res) => res.redirect(req.session.user ? homeFor(req.session.user) : "/login"));
 
 app.get("/login", (req, res) => {
-  if (req.session.user) return res.redirect(req.session.user.role === "STUDENT" ? "/student" : "/admin");
+  if (req.session.user) return res.redirect(homeFor(req.session.user));
   const db = readDb(req);
   res.render("landing", { title: "Open Elective Portal", stats: { departments: db.departments.length, courses: db.courses.length, students: db.students.length } });
 });
@@ -635,6 +636,7 @@ app.post("/admin/departments/:code/edit", requireAdmin, (req, res) => {
   // Keep students and courses linked to the department when its code changes.
   db.students.forEach(student => { if (student.department === oldCode) student.department = code; });
   db.courses.forEach(course => { if (course.offeredBy === oldCode) course.offeredBy = code; });
+  (db.staff || []).forEach(member => { if (member.department === oldCode) member.department = code; });
   audit(db, req.session.user.username, "DEPARTMENT_UPDATED", previous + " -> " + code + ": " + name);
   writeDb(db);
   flash(req, "success", "Department updated.");
@@ -953,6 +955,8 @@ app.get("/student/result", requireStudent, requireCompletedProfile, (req, res) =
   const course = result && result.courseId ? db.courses.find(c => c.id === result.courseId) : null;
   res.render("student-result", { title: "My allotment", result, course });
 });
+
+require("./src/staff")(app, { loginLimiter, flash });
 
 app.use((req, res) => res.status(404).render("error", { title: "Page not found", message: "The page you requested does not exist." }));
 app.use((err, req, res, next) => {

@@ -12,6 +12,7 @@
 
 <% const isAdmin = user && ['ADMIN','SUPER_ADMIN'].includes(user.role); %>
 <% const isStudent = user && user.role === 'STUDENT'; %>
+<% const isStaff = user && user.role === 'STAFF'; %>
 
 <body class="<%= isAdmin ? 'has-sidebar' : '' %>">
 
@@ -41,6 +42,9 @@
       </a>
       <a href="/admin/departments" class="<%= currentPath.startsWith('/admin/departments') ? 'active' : '' %>">
         <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#list"></use></svg></span> Departments
+      </a>
+      <a href="/admin/staff" class="<%= currentPath === '/admin/staff' || currentPath.startsWith('/admin/staff/') ? 'active' : '' %>">
+        <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"></use></svg></span> HODs &amp; Tutors
       </a>
       <div class="sidebar-section">Allocation</div>
       <a href="/admin/preferences" class="<%= currentPath === '/admin/preferences' ? 'active' : '' %>">
@@ -89,6 +93,19 @@
       <a href="/student">Dashboard</a>
       <a href="/student/result">My Result</a>
       <a href="/student/change-password">Change Password</a>
+      <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-logout">Sign out</button></form>
+    </nav>
+  </header>
+
+<% } else if (isStaff) { %>
+  <!-- HOD / Tutor Top Bar -->
+  <header class="brand-bar">
+    <a class="brand-link" href="/">
+      <span class="brand-mark">OE</span>
+      <span class="brand-text">Open Elective<small>HOD / Tutor Portal</small></span>
+    </a>
+    <nav class="brand-nav">
+      <a href="/staff">Students</a>
       <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-logout">Sign out</button></form>
     </nav>
   </header>

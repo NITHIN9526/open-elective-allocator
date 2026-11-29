@@ -54,6 +54,7 @@ function freshDb() {
     courses: [],
     students: [],
     admins: initialAdmins(),
+    staff: [],
     preferences: [],
     allotments: [],
     profileRequests: [],

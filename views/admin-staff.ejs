@@ -1,0 +1,48 @@
+<%- include("partials/header", { title }) %>
+
+<div class="page-heading">
+  <span class="eyebrow">ADMINISTRATION</span>
+  <h1>HODs &amp; Tutors</h1>
+  <p class="text-muted">Create accounts and choose which data each person can view.</p>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header"><h2>Add HOD or Tutor</h2></div>
+  <div class="card-body">
+    <form method="post" action="/admin/staff" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- include("partials/staff-fields", { member: { name: "", username: "", role: "", department: "", permissions: {} } }) %>
+      <div class="form-group"><label class="form-label" for="staff-password">Password</label><input class="form-control" id="staff-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required><small class="text-muted">Use 8–72 characters.</small></div>
+      <div style="grid-column:1/-1;"><button class="btn btn-primary" type="submit">Create account</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body flush">
+    <% if (!staff.length) { %>
+      <div class="empty">No HOD or tutor accounts yet.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Department</th><th>Access</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          <% staff.forEach(s => { %>
+          <tr>
+            <td><strong><%= s.name %></strong></td>
+            <td><%= s.username %></td>
+            <td><%= roles[s.role] %></td>
+            <td><%= departmentName(s.department) %></td>
+            <td><%= permissionList.filter(p => s.permissions[p.key]).map(p => p.label).join(", ") || "None" %></td>
+            <td><span class="badge <%= s.active ? 'badge-success' : 'badge-gray' %>"><%= s.active ? "ACTIVE" : "DISABLED" %></span></td>
+            <td><a class="btn btn-secondary btn-sm" href="/admin/staff/<%= s.id %>/edit">Edit</a></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

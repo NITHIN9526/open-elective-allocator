@@ -1,0 +1,25 @@
+<%- include("partials/header", { title }) %>
+<div class="page-heading"><span class="eyebrow">ADMINISTRATION</span><h1>Edit HOD / Tutor</h1><p class="text-muted">Changes to access apply immediately.</p></div>
+
+<div class="card" style="max-width:760px;margin:20px auto"><div class="card-body">
+  <form method="post" action="/admin/staff/<%= member.id %>/edit" class="form-stack">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <%- include("partials/staff-fields", { member }) %>
+    <label style="display:flex;gap:10px;"><input type="checkbox" name="active" value="yes" <%= member.active ? "checked" : "" %>> Account is active (can sign in)</label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" type="submit">Save changes</button><a class="btn btn-secondary" href="/admin/staff">Cancel</a></div>
+  </form>
+</div></div>
+
+<div class="card" style="max-width:760px;margin:20px auto"><div class="card-header"><h2>Change Password</h2></div><div class="card-body">
+  <form method="post" action="/admin/staff/<%= member.id %>/password" class="form-stack">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-group"><label class="form-label" for="newPassword">New password</label><input class="form-control" id="newPassword" name="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+    <div class="form-group"><label class="form-label" for="confirmPassword">Confirm new password</label><input class="form-control" id="confirmPassword" name="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+    <div><button class="btn btn-primary" type="submit">Change password</button></div>
+  </form>
+  <form method="post" action="/admin/staff/<%= member.id %>/delete" style="margin-top:24px" onsubmit="return confirm('Remove this account? This cannot be undone.');">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="btn btn-danger" type="submit">Remove account</button>
+  </form>
+</div></div>
+<%- include("partials/footer") %>

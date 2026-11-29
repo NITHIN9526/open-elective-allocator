@@ -1,0 +1,45 @@
+<%- include("partials/header", { title }) %>
+
+<div class="heading-row">
+  <div class="page-heading">
+    <span class="eyebrow"><%= roleName.toUpperCase() %> PORTAL</span>
+    <h1><%= departmentName(member.department) %></h1>
+    <p class="text-muted">Welcome, <%= member.name %>. Semester <%= semester %> students of your department (view only).</p>
+  </div>
+  <% if (columns.length) { %>
+  <div class="search-box">
+    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+    <input type="text" placeholder="Search students..." data-search-target="staff-students">
+  </div>
+  <% } %>
+</div>
+
+<% if (!columns.length) { %>
+  <div class="card"><div class="card-body">No student data has been assigned to your account. Contact the administrator.</div></div>
+<% } else { %>
+  <% if (member.permissions.download) { %>
+  <form method="post" action="/staff/export" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="btn btn-primary" name="format" value="xlsx">Download Excel</button>
+    <button class="btn btn-secondary" name="format" value="csv">Download CSV</button>
+  </form>
+  <% } %>
+  <div class="card">
+    <div class="card-body flush">
+      <% if (!rows.length) { %>
+        <div class="empty">No students have been added to this department yet.</div>
+      <% } else { %>
+      <div class="table-wrap">
+        <table id="staff-students">
+          <thead><tr><% columns.forEach(column => { %><th><%= column %></th><% }) %></tr></thead>
+          <tbody>
+            <% rows.forEach(row => { %><tr><% row.forEach(value => { %><td><%= value === "" ? "—" : value %></td><% }) %></tr><% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% } %>
+    </div>
+  </div>
+<% } %>
+
+<%- include("partials/footer") %>

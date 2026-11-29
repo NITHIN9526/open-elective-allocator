@@ -211,3 +211,4 @@ router.get("/export", (req, res) => {
   res.send(buffer);
 });
 module.exports = router;
+module.exports.safeCell = safeCell;

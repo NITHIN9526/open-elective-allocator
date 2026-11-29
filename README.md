@@ -23,6 +23,11 @@ A Node.js, Express and EJS web application for managing student accounts, profil
 - Provisional and manual course allocation
 - Allotment review and audit log
 
+### HOD and tutor portal
+- Accounts created by an administrator, with data access chosen per person
+- View-only access to students of their own department
+- Excel/CSV download when permitted
+
 ## Requirements
 
 - Docker Desktop / Docker Engine
