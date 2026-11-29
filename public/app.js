@@ -57,16 +57,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  /* --- Course card selection highlight --- */
-  document.querySelectorAll('.course-rank-select select').forEach(sel => {
-    const card = sel.closest('.course-card');
-    if (!card) return;
-    const update = () => {
-      card.classList.toggle('selected', sel.value !== '');
-    };
-    sel.addEventListener('change', update);
-    update();
-  });
+  /* --- A course picked in one preference box cannot be picked in another --- */
+  const preferenceBoxes = Array.from(document.querySelectorAll('select[data-preference]'));
+  const syncPreferences = () => {
+    preferenceBoxes.forEach(box => {
+      const takenElsewhere = preferenceBoxes.filter(other => other !== box).map(other => other.value);
+      Array.from(box.options).forEach(option => {
+        option.disabled = option.value !== '' && option.value !== box.value && takenElsewhere.includes(option.value);
+      });
+    });
+  };
+  preferenceBoxes.forEach(box => box.addEventListener('change', syncPreferences));
+  syncPreferences();
 
   /* --- Auto-dismiss alerts after 5s --- */
   document.querySelectorAll('.alert.success').forEach(el => {

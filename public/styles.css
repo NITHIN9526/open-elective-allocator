@@ -1172,3 +1172,9 @@ button, .btn, a { touch-action:manipulation; }
 @media (max-width: 1400px) { .stats-row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 768px) { .stats-row.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .stats-row.five { grid-template-columns: minmax(0, 1fr); } }
+
+/* Student preference boxes */
+.preference-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.preference-box { display:grid; gap:8px; min-width:0; padding:16px; border:1px solid #d5ddd6; border-radius:10px; background:#fff; }
+.preference-box .form-control { width:100%; }
+@media(max-width:760px) { .preference-grid { grid-template-columns:1fr; } }

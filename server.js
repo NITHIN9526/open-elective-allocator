@@ -67,6 +67,15 @@ app.use("/admin/student-data", require("./src/studentImportExport"));
 // Successful requests are not counted, so students sharing one college network are not locked out.
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false });
 function flash(req, type, message) { req.session.flash = { type, message }; }
+// Students may only choose courses offered by a department other than their own.
+function canChooseCourse(student, course) { return Boolean(course) && course.offeredBy !== student.department; }
+// Saved preferences that are still allowed, in priority order.
+function validPreferences(db, student) {
+  return db.preferences
+    .filter(p => p.prn === student.prn && p.rank <= config.maxPreferences &&
+      canChooseCourse(student, db.courses.find(c => c.id === p.courseId)))
+    .sort((a, b) => a.rank - b.rank);
+}
 function currentStudent(db, req) { return db.students.find(s => s.prn === req.session.user.prn); }
 function homeFor(user) { return user.role === "STUDENT" ? "/student" : user.role === "STAFF" ? "/staff" : "/admin"; }
 
@@ -404,34 +413,35 @@ app.post("/student/profile/request", requireStudent, requireCompletedProfile, lo
 app.get("/student", requireStudent, requireCompletedProfile, (req, res) => {
   const db = readDb(req);
   const student = currentStudent(db, req);
-  const prefs = db.preferences.filter(p => p.prn === student.prn).sort((a,b) => a.rank - b.rank);
+  const prefs = validPreferences(db, student);
+  const outdated = db.preferences.filter(p => p.prn === student.prn).length > prefs.length;
   const allotment = db.allotments.find(a => a.prn === student.prn) || null;
-  res.render("student-dashboard", { title: "Student dashboard", student, courses: db.courses, preferences: prefs, allotment, preferencesOpen: db.meta.preferencesOpen });
+  res.render("student-dashboard", { title: "Student dashboard", student, courses: db.courses.filter(course => canChooseCourse(student, course)), preferences: prefs, outdated, allotment, preferencesOpen: db.meta.preferencesOpen });
 });
 
 app.post("/student/preferences", requireStudent, requireCompletedProfile, (req, res) => {
   const db = readDb(req);
   if (!db.meta.preferencesOpen) { flash(req, "error", "Preference submission is currently closed."); return res.redirect("/student"); }
   const student = currentStudent(db, req);
-  const submittedRanks = req.body.ranks && typeof req.body.ranks === "object" ? req.body.ranks : {};
-  const selected = Object.entries(submittedRanks)
-    .filter(([courseId, rank]) => String(rank).trim() !== "")
-    .map(([courseId, rank]) => ({ courseId, rank: Number(rank) }));
+  // One dropdown per priority: choice1, choice2, choice3.
+  const selected = [];
+  for (let rank = 1; rank <= config.maxPreferences; rank++) {
+    const courseId = String(req.body["choice" + rank] || "").trim();
+    if (courseId) selected.push({ courseId, rank });
+  }
   const ids = selected.map(item => item.courseId);
-  const ranks = selected.map(item => item.rank);
-  const valid = selected.length >= 1 &&
-    selected.length <= config.maxPreferences &&
-    new Set(ids).size === ids.length &&
-    ids.every(id => db.courses.some(c => c.id === id)) &&
-    ranks.every(rank => Number.isInteger(rank) && rank >= 1 && rank <= config.maxPreferences) &&
-    new Set(ranks).size === ranks.length;
-  if (!valid) {
-    flash(req, "error", `Assign a unique priority from 1 to ${config.maxPreferences} to each selected course. Leave unselected courses blank.`);
+  let error = null;
+  if (!selected.length || selected[0].rank !== 1) error = "Choose a course for Preference 1.";
+  else if (new Set(ids).size !== ids.length) error = "Choose a different course in each preference box.";
+  else if (!ids.every(id => canChooseCourse(student, db.courses.find(c => c.id === id)))) {
+    error = "Choose courses offered by other departments. Your own department's courses are not allowed.";
+  }
+  if (error) {
+    flash(req, "error", error);
     return res.redirect("/student");
   }
-  // Eligibility is determined by the institution's configured course policy.
   db.preferences = db.preferences.filter(p => p.prn !== student.prn);
-  selected.sort((a, b) => a.rank - b.rank).forEach(item => db.preferences.push({
+  selected.forEach(item => db.preferences.push({
     id: db.counters.preference++, prn: student.prn, courseId: item.courseId, rank: item.rank, submittedAt: new Date().toISOString()
   }));
   audit(db, student.prn, "PREFERENCES_SAVED", `${selected.length} preferences saved`);
@@ -802,7 +812,7 @@ app.post("/admin/allocation/run", requireAdmin, (req, res) => {
     const prefs = preferenceMap.get(student.prn).sort((a,b) => a.rank-b.rank);
     const chosen = prefs.find(p => {
       const course = db.courses.find(c => c.id === p.courseId);
-      return course && counts[course.id] < course.capacity;
+      return p.rank <= config.maxPreferences && canChooseCourse(student, course) && counts[course.id] < course.capacity;
     });
     if (chosen) {
       counts[chosen.courseId]++;

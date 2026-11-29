@@ -41,35 +41,37 @@
 <div class="card mb-md">
   <div class="card-header">
     <h2>Course Preferences</h2>
-    <span class="text-muted text-xs">Assign unique priority numbers · Preference 1 = highest</span>
+    <span class="text-muted text-xs">Preference 1 is your first choice</span>
   </div>
   <div class="card-body">
+    <% if (outdated) { %>
+      <div class="alert warning">Some of your earlier choices are no longer allowed. <%= preferencesOpen ? "Please choose and save your preferences again." : "Contact the administrator." %></div>
+    <% } %>
     <% if (preferencesOpen) { %>
+    <% if (!courses.length) { %>
+      <div class="alert info">No courses from other departments are available yet.</div>
+    <% } else { %>
     <form method="post" action="/student/preferences">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div class="course-grid">
-        <% courses.forEach(course => { const selected = preferences.find(p => p.courseId === course.id); %>
-        <div class="course-card <%= selected ? 'selected' : '' %>">
-          <span class="course-code"><%= course.id %></span>
-          <div class="course-name"><%= course.name %></div>
-          <div class="course-desc"><%= course.description %></div>
-          <div class="course-meta">Offered by <%= departmentName(course.offeredBy) %> · <%= course.capacity %> seats</div>
-          <div class="course-rank-select">
-            <select name="ranks[<%= course.id %>]" class="form-control">
-              <option value="">Not selected</option>
-              <% for (let rank = 1; rank <= config.maxPreferences; rank++) { %>
-                <option value="<%= rank %>" <%= selected && selected.rank === rank ? "selected" : "" %>>Preference <%= rank %></option>
-              <% } %>
-            </select>
-          </div>
+      <div class="preference-grid">
+        <% for (let rank = 1; rank <= config.maxPreferences; rank++) { const saved = preferences.find(p => p.rank === rank); %>
+        <div class="preference-box">
+          <label class="form-label" for="choice<%= rank %>">Preference <%= rank %></label>
+          <select class="form-control" id="choice<%= rank %>" name="choice<%= rank %>" data-preference <%= rank === 1 ? "required" : "" %>>
+            <option value="">Select a course</option>
+            <% courses.forEach(course => { %>
+              <option value="<%= course.id %>" <%= saved && saved.courseId === course.id ? "selected" : "" %>><%= course.name %> — <%= departmentName(course.offeredBy) %></option>
+            <% }) %>
+          </select>
         </div>
-        <% }) %>
+        <% } %>
       </div>
-      <p class="text-muted text-xs mt-md">Choose unique priority numbers. Leave other courses as "Not selected". Maximum <%= config.maxPreferences %> courses.</p>
+      <p class="text-muted text-xs mt-md">Choose a different course in each box. Preference 1 is required. Courses from your own department are not listed.</p>
       <div class="mt-md">
         <button class="btn btn-primary btn-lg">Save preferences</button>
       </div>
     </form>
+    <% } %>
     <% } else { %>
       <div class="alert info">Preference submission is currently closed. Contact the administrator if you need assistance.</div>
     <% } %>
