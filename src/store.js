@@ -79,13 +79,6 @@ function removeLegacyDemoData(db) {
     changed = true;
   }
 
-  const demoCourseIds = new Set(["OE-CE-501", "OE-ME-501", "OE-EL-501", "OE-CM-501", "OE-IE-501", "OE-EE-501"]);
-  const beforeCourses = (db.courses || []).length;
-  db.courses = (db.courses || []).filter(course =>
-    !demoCourseIds.has(course.id) &&
-    !["Disaster Management", "Renewable Energy Technologies", "Concepts of IoT", "Introduction to IoT", "Mechatronics and Control", "Electric Vehicles & Traction"].includes(course.name)
-  );
-  if (db.courses.length !== beforeCourses) changed = true;
 
   const beforeAdmins = (db.admins || []).length;
   db.admins = (db.admins || []).filter(admin =>
@@ -128,7 +121,7 @@ const fileBackend = {
     fs.renameSync(temp, DB_FILE);
   },
   async save(_handle, db) { this.write(db); },
-  async finish() {}
+  async finish() { }
 };
 
 let schemaReady;
@@ -204,7 +197,7 @@ async function attachDb(req, res, next) {
     ctx.snapshot = await b.load(ctx.handle);
     if (removeLegacyDemoData(ctx.snapshot)) ctx.dirty = true;
   } catch (error) {
-    if (ctx.handle) await b.finish(ctx.handle, false).catch(() => {});
+    if (ctx.handle) await b.finish(ctx.handle, false).catch(() => { });
     return next(error);
   }
   req.dbCtx = ctx;
@@ -221,7 +214,7 @@ async function attachDb(req, res, next) {
       () => originalEnd.apply(res, args),
       error => {
         console.error("Failed to save portal data:", error.message);
-        b.finish(ctx.handle, false).catch(() => {});
+        b.finish(ctx.handle, false).catch(() => { });
         res.statusCode = 500;
         res.removeHeader("Location");
         res.removeHeader("Content-Length");
@@ -236,7 +229,7 @@ async function attachDb(req, res, next) {
   res.on("close", () => {
     if (!ctx.done) {
       ctx.done = true;
-      b.finish(ctx.handle, false).catch(() => {});
+      b.finish(ctx.handle, false).catch(() => { });
     }
   });
   next();
