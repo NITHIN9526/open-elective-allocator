@@ -7,7 +7,7 @@
         <div class="oe-single-brand"><span>OE</span><strong>OPEN ELECTIVE PORTAL</strong></div>
         <p class="oe-login-kicker oe-form-login-kicker">STUDENT PORTAL</p>
         <h2>Welcome back</h2>
-        <p class="oe-login-subtitle">Sign in using your PRN and the default password provided by your administrator.</p>
+        <p class="oe-login-subtitle">Sign in using your PRN and password.</p>
         <% if (error) { %><div class="oe-form-alert" role="alert"><%= error %></div><% } %>
         <form method="post" action="/student/login" class="oe-form-stack">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">

@@ -6,7 +6,7 @@ A Node.js, Express and EJS web application for managing student accounts, profil
 
 ### Student portal
 - Sign-in with PRN for every student added by an administrator (no self-registration)
-- Default password `12345` for newly added student accounts
+- Default password `12345` for newly added student accounts, which students can change after signing in
 - Student profile completion and correction requests
 - Ranked elective course preferences
 - Allotment status and result view

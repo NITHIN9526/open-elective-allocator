@@ -122,6 +122,18 @@ function activateRosterStudents(db) {
   return true;
 }
 
+// All students on this portal are in the same semester (see src/config.js).
+function setStudentSemester(db) {
+  let changed = false;
+  [db.meta, ...(db.students || [])].forEach(record => {
+    if (record && record.semester !== config.semester) {
+      record.semester = config.semester;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
 // ---------------------------------------------------------------------------
 // Storage backends
 // ---------------------------------------------------------------------------
@@ -239,6 +251,7 @@ async function attachDb(req, res, next) {
     if (removeLegacyDemoData(ctx.snapshot)) ctx.dirty = true;
     if (seedDefaultCourses(ctx.snapshot)) ctx.dirty = true;
     if (activateRosterStudents(ctx.snapshot)) ctx.dirty = true;
+    if (setStudentSemester(ctx.snapshot)) ctx.dirty = true;
   } catch (error) {
     if (ctx.handle) await b.finish(ctx.handle, false).catch(() => {});
     return next(error);

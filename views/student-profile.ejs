@@ -26,6 +26,7 @@
       <strong><%= student.name %></strong>
       <div class="text-muted">PRN: <%= student.prn %></div>
       <div class="text-muted">Department: <%= departmentName(student.department) %></div>
+      <div class="text-muted">Semester: <%= config.semester %></div>
     </div>
 
     <% if (!student.profileCompleted) { %>
@@ -55,18 +56,6 @@
           placeholder="Example: 8.50"
           value="<%= formData.cgpa ?? '' %>" required>
         <span class="form-hint">Enter your CGPA on a 10-point scale.</span>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="semester">Current Semester</label>
-        <select class="form-control" id="semester" name="semester" required>
-          <option value="">Select semester</option>
-          <% for (let i = 1; i <= 6; i++) { %>
-            <option value="<%= i %>" <%= String(formData.semester) === String(i) ? "selected" : "" %>>
-              Semester <%= i %>
-            </option>
-          <% } %>
-        </select>
       </div>
 
       <div class="form-group">
