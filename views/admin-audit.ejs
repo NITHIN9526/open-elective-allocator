@@ -4,7 +4,7 @@
   <div class="page-heading">
     <span class="eyebrow">ADMINISTRATION</span>
     <h1>Audit Log</h1>
-    <p class="text-muted">Recent account and allocation actions.</p>
+    <p class="text-muted">A history of who did what, newest first.</p>
   </div>
   <div class="search-box">
     <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
@@ -22,9 +22,9 @@
         <tbody>
           <% entries.forEach(e => { %>
           <tr>
-            <td><span class="text-xs"><%= new Date(e.at).toLocaleString() %></span></td>
+            <td><span class="text-xs"><%= friendlyDate(e.at) %></span></td>
             <td><strong><%= e.actor %></strong></td>
-            <td><span class="badge badge-gray"><%= e.action %></span></td>
+            <td><span class="badge badge-gray"><%= readable(e.action) %></span></td>
             <td class="text-muted"><%= e.details %></td>
           </tr>
           <% }) %>

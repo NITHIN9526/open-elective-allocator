@@ -4,7 +4,7 @@
   <div class="page-heading">
     <span class="eyebrow"><%= roleName.toUpperCase() %> PORTAL</span>
     <h1><%= departmentName(member.department) %></h1>
-    <p class="text-muted">Welcome, <%= member.name %>. Semester <%= semester %> students of your department (view only).</p>
+    <p class="text-muted"><%= greeting() %>, <%= member.name %>. Here are your department's semester <%= semester %> students (view only).</p>
   </div>
   <% if (columns.length) { %>
   <div class="search-box">
@@ -15,7 +15,7 @@
 </div>
 
 <% if (!columns.length) { %>
-  <div class="card"><div class="card-body">No student data has been assigned to your account. Contact the administrator.</div></div>
+  <div class="card"><div class="card-body">You don't have access to any student data yet. Your administrator can turn it on for you.</div></div>
 <% } else { %>
   <% if (member.permissions.download) { %>
   <form method="post" action="/staff/export" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
@@ -27,7 +27,7 @@
   <div class="card">
     <div class="card-body flush">
       <% if (!rows.length) { %>
-        <div class="empty">No students have been added to this department yet.</div>
+        <div class="empty">No students here yet. They will appear once the administrator adds them.</div>
       <% } else { %>
       <div class="table-wrap">
         <table id="staff-students">

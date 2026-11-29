@@ -70,8 +70,24 @@ document.addEventListener('DOMContentLoaded', () => {
   preferenceBoxes.forEach(box => box.addEventListener('change', syncPreferences));
   syncPreferences();
 
-  /* --- Auto-dismiss alerts after 5s --- */
-  document.querySelectorAll('.alert.success').forEach(el => {
+  /* --- Let people check what they typed in password boxes --- */
+  document.querySelectorAll('input[type="password"]').forEach(input => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'password-toggle';
+    button.textContent = 'Show password';
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.textContent = show ? 'Hide password' : 'Show password';
+      button.setAttribute('aria-pressed', String(show));
+    });
+    input.insertAdjacentElement('afterend', button);
+  });
+
+  /* --- Auto-dismiss success messages after a few seconds --- */
+  document.querySelectorAll('.alert.success:not(.keep)').forEach(el => {
     setTimeout(() => {
       el.style.transition = 'opacity .4s ease, max-height .4s ease';
       el.style.opacity = '0';
@@ -79,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el.style.overflow = 'hidden';
       el.style.padding = '0';
       el.style.margin = '0';
-    }, 5000);
+    }, 8000);
   });
 
 });

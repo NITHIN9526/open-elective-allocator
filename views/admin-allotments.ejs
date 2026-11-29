@@ -4,7 +4,7 @@
   <div class="page-heading">
     <span class="eyebrow">ADMINISTRATION</span>
     <h1>Allotment Review</h1>
-    <p class="text-muted">Status: <span class="badge badge-info"><%= status %></span></p>
+    <p class="text-muted">Status: <span class="badge badge-info"><%= readable(status) %></span></p>
     <p class="text-muted mt-sm"><strong>Allocation priority:</strong> CGPA above 8.00 first, then CGPA 8.00 or below. Higher CGPA gets priority; equal CGPA is resolved by PRN order. Each student is checked against their preferences from 1st onward.</p>
   </div>
   <a href="/admin" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"></use></svg> Back to dashboard</a>
@@ -15,7 +15,7 @@
 <% if (!rows.length) { %>
   <div class="card"><div class="empty" style="padding:48px;">
     <div style="font-size:40px;margin-bottom:12px;"><svg class="icon" aria-hidden="true"><use href="/icons.svg#inbox"></use></svg></div>
-    No allocation has been generated yet.
+    No results yet. Run merit allocation from the dashboard when you're ready.
   </div></div>
 <% } else { %>
   <div class="card">
@@ -41,7 +41,7 @@
                 <% } else { %>—<% } %>
               </td>
               <td>
-                <span class="badge <%= r.status === 'APPROVED' ? 'badge-success' : r.status === 'PROPOSED' ? 'badge-warning' : r.status === 'REJECTED' ? 'badge-danger' : 'badge-gray' %>"><%= r.status %></span>
+                <span class="badge <%= r.status === 'APPROVED' ? 'badge-success' : r.status === 'PROPOSED' ? 'badge-warning' : r.status === 'REJECTED' ? 'badge-danger' : 'badge-gray' %>"><%= readable(r.status) %></span>
                 <% if (r.status === 'PROPOSED') { %>
                 <div class="approval-actions mt-sm">
                   <form method="post" action="/admin/allotments/<%= encodeURIComponent(r.prn) %>/approve"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-success btn-sm">Approve</button></form>

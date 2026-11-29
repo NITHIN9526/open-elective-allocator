@@ -76,6 +76,7 @@
         <span class="topbar-title"><%= title %></span>
       </div>
       <div class="topbar-right">
+        <span class="avatar" aria-hidden="true"><%= initials(user.name || user.username) %></span>
         <span class="topbar-user">Signed in as <strong><%= user.name || user.username %></strong></span>
         <a class="btn btn-secondary btn-sm" href="/admin/change-password"><svg class="icon" aria-hidden="true"><use href="/icons.svg#lock"></use></svg> Change password</a>
       </div>
@@ -89,10 +90,10 @@
       <span class="brand-text">Open Elective<small>Student Portal</small></span>
     </a>
     <nav class="brand-nav">
-      <a href="/student/profile">My Profile</a>
-      <a href="/student">Dashboard</a>
-      <a href="/student/result">My Result</a>
-      <a href="/student/change-password">Change Password</a>
+      <a href="/student/profile" <%- currentPath === '/student/profile' ? 'aria-current="page"' : '' %>>My Profile</a>
+      <a href="/student" <%- currentPath === '/student' ? 'aria-current="page"' : '' %>>Dashboard</a>
+      <a href="/student/result" <%- currentPath === '/student/result' ? 'aria-current="page"' : '' %>>My Result</a>
+      <a href="/student/change-password" <%- currentPath === '/student/change-password' ? 'aria-current="page"' : '' %>>Change Password</a>
       <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-logout">Sign out</button></form>
     </nav>
   </header>
@@ -105,7 +106,7 @@
       <span class="brand-text">Open Elective<small>HOD / Tutor Portal</small></span>
     </a>
     <nav class="brand-nav">
-      <a href="/staff">Students</a>
+      <a href="/staff" <%- currentPath === '/staff' ? 'aria-current="page"' : '' %>>Students</a>
       <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-logout">Sign out</button></form>
     </nav>
   </header>

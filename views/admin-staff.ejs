@@ -3,7 +3,7 @@
 <div class="page-heading">
   <span class="eyebrow">ADMINISTRATION</span>
   <h1>HODs &amp; Tutors</h1>
-  <p class="text-muted">Create accounts and choose which data each person can view.</p>
+  <p class="text-muted">Give your HODs and tutors access to just what they need.</p>
 </div>
 
 <div class="card" style="margin-bottom:20px;">
@@ -21,7 +21,7 @@
 <div class="card">
   <div class="card-body flush">
     <% if (!staff.length) { %>
-      <div class="empty">No HOD or tutor accounts yet.</div>
+      <div class="empty">No accounts yet. Create the first one above.</div>
     <% } else { %>
     <div class="table-wrap">
       <table>
@@ -29,12 +29,12 @@
         <tbody>
           <% staff.forEach(s => { %>
           <tr>
-            <td><strong><%= s.name %></strong></td>
+            <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
             <td><%= s.username %></td>
             <td><%= roles[s.role] %></td>
             <td><%= departmentName(s.department) %></td>
             <td><%= permissionList.filter(p => s.permissions[p.key]).map(p => p.label).join(", ") || "None" %></td>
-            <td><span class="badge <%= s.active ? 'badge-success' : 'badge-gray' %>"><%= s.active ? "ACTIVE" : "DISABLED" %></span></td>
+            <td><span class="badge <%= s.active ? 'badge-success' : 'badge-gray' %>"><%= s.active ? "Active" : "Disabled" %></span></td>
             <td><a class="btn btn-secondary btn-sm" href="/admin/staff/<%= s.id %>/edit">Edit</a></td>
           </tr>
           <% }) %>

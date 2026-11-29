@@ -5,10 +5,10 @@
   <div class="page-header-row">
     <div>
       <span class="eyebrow">STUDENT PORTAL</span>
-      <h1>Welcome, <%= student.name %></h1>
+      <h1><%= greeting() %>, <%= student.name %></h1>
       <p><%= student.prn %> · <%= departmentName(student.department) %> · Semester <%= student.semester %></p>
     </div>
-    <span class="badge badge-success">Account active</span>
+    <a class="btn btn-secondary btn-sm" href="/student/profile">View my details</a>
   </div>
 </div>
 
@@ -25,14 +25,14 @@
     <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg></div>
     <div class="stat-info">
       <span class="stat-value"><%= Number(student.cgpa).toFixed(2) %></span>
-      <span class="stat-label">Verified CGPA</span>
+      <span class="stat-label">Your CGPA</span>
     </div>
   </div>
   <div class="stat-card <%= preferencesOpen ? 'green' : 'amber' %>">
     <div class="stat-icon"><%- preferencesOpen ? '<svg class="icon" aria-hidden="true"><use href="/icons.svg#check-circle"></use></svg>' : '<svg class="icon" aria-hidden="true"><use href="/icons.svg#x"></use></svg>' %></div>
     <div class="stat-info">
       <span class="stat-value"><%= preferencesOpen ? 'Open' : 'Closed' %></span>
-      <span class="stat-label">Preference Window</span>
+      <span class="stat-label">Course selection</span>
     </div>
   </div>
 </div>
@@ -40,8 +40,8 @@
 <!-- Course Preferences Form -->
 <div class="card mb-md">
   <div class="card-header">
-    <h2>Course Preferences</h2>
-    <span class="text-muted text-xs">Preference 1 is your first choice</span>
+    <h2>Pick your open electives</h2>
+    <span class="text-muted text-xs">Preference 1 is the course you want most</span>
   </div>
   <div class="card-body">
     <% if (outdated) { %>
@@ -66,24 +66,24 @@
         </div>
         <% } %>
       </div>
-      <p class="text-muted text-xs mt-md">Choose a different course in each box. Preference 1 is required. Courses from your own department are not listed.</p>
+      <p class="text-muted text-xs mt-md">Choose a different course in each box. Preference 1 is required. Your own department's courses aren't listed. You can change your choices while selection is open.</p>
       <div class="mt-md">
         <button class="btn btn-primary btn-lg">Save preferences</button>
       </div>
     </form>
     <% } %>
     <% } else { %>
-      <div class="alert info">Preference submission is currently closed. Contact the administrator if you need assistance.</div>
+      <div class="alert info">Course selection is closed right now. If you need help, please speak to your administrator.</div>
     <% } %>
   </div>
 </div>
 
 <!-- Saved Preferences -->
 <div class="card">
-  <div class="card-header"><h2>Your Saved Preferences</h2></div>
+  <div class="card-header"><h2>Your saved choices</h2></div>
   <div class="card-body flush">
     <% if (!preferences.length) { %>
-      <div class="empty">You have not submitted any preferences yet.</div>
+      <div class="empty">Nothing saved yet. Your choices will appear here once you save them.</div>
     <% } else { %>
       <div class="table-wrap">
         <table>

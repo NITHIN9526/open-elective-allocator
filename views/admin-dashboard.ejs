@@ -5,7 +5,7 @@
   <div class="page-header-row">
     <div>
       <span class="eyebrow">ADMINISTRATION</span>
-      <h1>Dashboard</h1>
+      <h1><%= greeting() %>, <%= user.name || user.username %></h1>
       <p><%= config.collegeName %> · Academic Year <%= config.academicYear %></p>
     </div>
     <span class="badge badge-purple">Semester <%= config.semester %></span>
@@ -129,7 +129,7 @@
         </div>
         <div class="control-row">
           <span class="control-label">Allocation status</span>
-          <span class="badge badge-info"><%= db.meta.allocationStatus %></span>
+          <span class="badge badge-info"><%= readable(db.meta.allocationStatus) %></span>
         </div>
         <div class="mt-md" style="display:grid;gap:10px;">
           <form method="post" action="/admin/preferences/toggle"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-secondary btn-full"><%- db.meta.preferencesOpen ? '<svg class="icon" aria-hidden="true"><use href="/icons.svg#lock"></use></svg> Close preferences' : '<svg class="icon" aria-hidden="true"><use href="/icons.svg#unlock"></use></svg> Reopen preferences' %></button></form>
@@ -161,13 +161,13 @@
       </div>
       <div class="card-body">
         <% if (!recentAudit.length) { %>
-          <div class="empty text-sm">No activity yet.</div>
+          <div class="empty text-sm">All quiet for now. New activity will show up here.</div>
         <% } else { %>
           <% recentAudit.slice(0, 8).forEach(entry => { %>
           <div class="activity-item">
-            <div class="activity-action"><%= entry.action.replace(/_/g, ' ') %></div>
+            <div class="activity-action"><%= readable(entry.action) %></div>
             <div class="activity-detail"><%= entry.actor %><% if (entry.details) { %> — <%= entry.details %><% } %></div>
-            <div class="activity-time"><%= new Date(entry.at).toLocaleString() %></div>
+            <div class="activity-time"><%= friendlyDate(entry.at) %></div>
           </div>
           <% }) %>
         <% } %>

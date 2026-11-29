@@ -23,6 +23,7 @@ if (IS_PRODUCTION && SESSION_SECRET.length < 32) {
 app.set("trust proxy", IS_PRODUCTION ? 1 : false);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
+Object.assign(app.locals, require("./src/ui"));
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.urlencoded({ extended: true, limit: "20kb", parameterLimit: 200 }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -311,9 +312,15 @@ app.get("/student/profile", requireStudent, (req, res) => {
     });
   }
 
+  const requests = (db.profileRequests || []).filter(r => r.prn === student.prn);
   res.render("student-profile", {
-    title: "Student Profile",
+    title: "My Profile",
     student,
+    preferences: db.preferences.filter(p => p.prn === student.prn).sort((a, b) => a.rank - b.rank).map(p => {
+      const course = db.courses.find(c => c.id === p.courseId);
+      return { rank: p.rank, courseId: p.courseId, courseName: course ? course.name : p.courseId, department: course ? course.offeredBy : "" };
+    }),
+    lastReview: requests.filter(r => r.status !== "PENDING").sort((a, b) => String(b.reviewedAt).localeCompare(String(a.reviewedAt)))[0] || null,
     pendingRequest: (db.profileRequests || []).find(r => r.prn === student.prn && r.status === "PENDING") || null,
     formData: student.profileCompleted ? {
       mobile: student.mobile || "",

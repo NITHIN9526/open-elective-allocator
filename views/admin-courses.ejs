@@ -3,7 +3,7 @@
 <div class="page-heading">
   <span class="eyebrow">ADMINISTRATION</span>
   <h1>Course Management</h1>
-  <p class="text-muted">Add courses, edit course details and manage seat capacity.</p>
+  <p class="text-muted">Set up the electives students can choose from.</p>
 </div>
 
 <section class="card" style="margin-bottom:24px;">
@@ -103,7 +103,7 @@
     </div>
   </div>
   <% }) %>
-  <% if (!courses.length) { %><div class="card"><div class="card-body">No courses added yet.</div></div><% } %>
+  <% if (!courses.length) { %><div class="card"><div class="card-body">No courses yet. Add your first one above.</div></div><% } %>
 </div>
 
 <%- include("partials/footer") %>

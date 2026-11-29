@@ -4,7 +4,7 @@
   <div class="page-heading">
     <span class="eyebrow">ADMINISTRATION</span>
     <h1>Manual Course Allocation</h1>
-    <p class="text-muted">Assign or change a course for any active student. Each saved manual allocation is immediately approved.</p>
+    <p class="text-muted">Give or change a course for any student. What you save here is approved straight away.</p>
   </div>
   <a href="/admin/allotments" class="btn btn-secondary">View allotment results</a>
 </div>
@@ -35,7 +35,7 @@
   </div>
   <div class="card-body flush">
     <% if (!students.length) { %>
-      <div class="empty">No active student accounts are available for allocation.</div>
+      <div class="empty">No students to allot yet. Add students first.</div>
     <% } else { %>
       <div class="table-wrap">
         <table>
@@ -51,7 +51,7 @@
                   <% const currentCourse = courses.find(course => student.allotment && course.id === student.allotment.courseId); %>
                   <% if (currentCourse) { %>
                     <strong><%= currentCourse.name %></strong>
-                    <small><%= student.allotment.status %></small>
+                    <small><%= readable(student.allotment.status) %></small>
                   <% } else { %>
                     <span class="text-muted">Not allocated</span>
                   <% } %>

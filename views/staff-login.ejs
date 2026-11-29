@@ -7,7 +7,7 @@
         <div class="oe-single-brand"><span>OE</span><strong>OPEN ELECTIVE PORTAL</strong></div>
         <p class="oe-login-kicker oe-form-login-kicker">HOD / TUTOR</p>
         <h2>Welcome back</h2>
-        <p class="oe-login-subtitle">Sign in with the username and password given by your administrator.</p>
+        <p class="oe-login-subtitle">Sign in to see how your students are doing.</p>
         <% if (error) { %><div class="oe-form-alert" role="alert"><%= error %></div><% } %>
         <form method="post" action="/staff/login" class="oe-form-stack">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
