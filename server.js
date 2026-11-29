@@ -63,7 +63,8 @@ app.use((req, res, next) => {
 // rely on user, flash, currentPath and csrfToken from the application middleware.
 app.use("/admin/student-data", require("./src/studentImportExport"));
 
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+// Successful requests are not counted, so students sharing one college network are not locked out.
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false });
 function flash(req, type, message) { req.session.flash = { type, message }; }
 function currentStudent(db, req) { return db.students.find(s => s.prn === req.session.user.prn); }
 
@@ -395,15 +396,12 @@ app.post("/student/preferences", requireStudent, requireCompletedProfile, (req, 
 app.get("/admin", requireAdmin, (req, res) => {
   const db = readDb(req);
   const active = db.students.filter(s => s.accountStatus === "ACTIVE");
-  const registered = active;
   const studentsWithPrefs = new Set(db.preferences.map(p => p.prn)).size;
   const allottedCount = db.allotments.filter(a => a.status === "PROPOSED" || a.status === "APPROVED").length;
   const approvedCount = db.allotments.filter(a => a.status === "APPROVED").length;
 
   const stats = {
     totalStudents: db.students.length,
-    registered: registered.length,
-    pending: pending.length,
     active: active.length,
     totalPreferences: db.preferences.length,
     studentsWithPrefs,
@@ -458,7 +456,7 @@ app.post("/admin/students", requireAdmin, loginLimiter, async (req, res) => {
     flash(req, "error", "This PRN is already present in the student roster.");
     return res.redirect("/admin/students");
   }
-  const passwordHash = await bcrypt.hash("12345", 12);
+  const passwordHash = await bcrypt.hash(config.defaultStudentPassword, 12);
   db.students.push({
     prn, name, department, rollNo: "", admissionNo: "", mobile: "", email: "",
     cgpa: null, semester: db.meta.semester, passwordHash, accountStatus: "ACTIVE",

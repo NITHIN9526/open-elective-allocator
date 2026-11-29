@@ -3,6 +3,7 @@ const path = require("path");
 const bcrypt = require("bcryptjs");
 
 const { getPool } = require("./database");
+const config = require("./config");
 
 const DATA_DIR = path.join(__dirname, "..", "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
@@ -105,6 +106,21 @@ function removeLegacyDemoData(db) {
   return changed;
 }
 
+// Self-registration has been removed: every PRN on the admin's roster can sign in.
+// Students who never got a working account (no password, or left unregistered,
+// pending or rejected by the old flow) are activated with the default password.
+// Active students who already have a password, and suspended accounts, are not changed.
+function activateRosterStudents(db) {
+  const legacyStatuses = ["NOT_REGISTERED", "PENDING", "REJECTED"];
+  const waiting = (db.students || []).filter(student =>
+    student.accountStatus !== "SUSPENDED" &&
+    (!student.passwordHash || !student.accountStatus || legacyStatuses.includes(student.accountStatus))
+  );
+  if (!waiting.length) return false;
+  const passwordHash = bcrypt.hashSync(config.defaultStudentPassword, 12);
+  waiting.forEach(student => Object.assign(student, { passwordHash, accountStatus: "ACTIVE" }));
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // Storage backends
@@ -222,6 +238,7 @@ async function attachDb(req, res, next) {
     ctx.snapshot = await b.load(ctx.handle);
     if (removeLegacyDemoData(ctx.snapshot)) ctx.dirty = true;
     if (seedDefaultCourses(ctx.snapshot)) ctx.dirty = true;
+    if (activateRosterStudents(ctx.snapshot)) ctx.dirty = true;
   } catch (error) {
     if (ctx.handle) await b.finish(ctx.handle, false).catch(() => {});
     return next(error);

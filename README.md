@@ -1,19 +1,20 @@
 # Open Elective Management Portal
 
-A Node.js, Express and EJS web application for managing student registration, profile collection, elective preferences, course allocation and administrator review at Government Polytechnic College, Palakkad.
+A Node.js, Express and EJS web application for managing student accounts, profile collection, elective preferences, course allocation and administrator review at Government Polytechnic College, Palakkad.
 
 ## Features
 
 ### Student portal
-- Student registration against an administrator-imported PRN roster
-- Administrator approval before student account access
+- Sign-in with PRN for every student added by an administrator (no self-registration)
+- Default password `12345` for newly added student accounts
 - Student profile completion and correction requests
 - Ranked elective course preferences
 - Allotment status and result view
 
 ### Administrator portal
 - Student roster import/export (Excel and CSV)
-- Student registration and profile update approvals
+- Add students one at a time or by roster import
+- Profile update approvals
 - Student profile and roster management
 - Elective course and capacity management
 - Preference submission window control

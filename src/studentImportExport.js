@@ -3,7 +3,7 @@ const multer = require("multer");
 const XLSX = require("xlsx");
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
-const DEFAULT_STUDENT_PASSWORD = "12345";
+const { defaultStudentPassword } = require("./config");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 
@@ -143,7 +143,7 @@ router.post("/confirm", express.urlencoded({ extended: false }), verifyCsrf, asy
   const db = readDb(req);
   let inserted = 0;
   let updated = 0;
-  const defaultPasswordHash = await bcrypt.hash(DEFAULT_STUDENT_PASSWORD, 12);
+  const defaultPasswordHash = await bcrypt.hash(defaultStudentPassword, 12);
   preview.valid.forEach(record => {
     const existing = db.students.find(s => s.prn === record.prn);
     if (existing) {
