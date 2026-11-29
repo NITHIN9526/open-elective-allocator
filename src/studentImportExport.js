@@ -141,6 +141,11 @@ router.post("/confirm", express.urlencoded({ extended: false }), verifyCsrf, asy
     return res.redirect("/admin/student-data");
   }
   const db = readDb(req);
+  if (preview.valid.some(record => !db.departments.some(d => d.code === record.department))) {
+    delete req.session.studentImportPreview;
+    req.session.studentImportError = "Department details changed after this preview. Upload the file again.";
+    return res.redirect("/admin/student-data");
+  }
   let inserted = 0;
   let updated = 0;
   const defaultPasswordHash = await bcrypt.hash(defaultStudentPassword, 12);

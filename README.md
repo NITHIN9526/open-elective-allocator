@@ -14,6 +14,8 @@ A Node.js, Express and EJS web application for managing student accounts, profil
 ### Administrator portal
 - Student roster import/export (Excel and CSV)
 - Add students one at a time or by roster import
+- Change or reset any student's password
+- Edit department names and codes
 - Profile update approvals
 - Student profile and roster management
 - Elective course and capacity management

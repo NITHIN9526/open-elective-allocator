@@ -573,6 +573,74 @@ app.post("/admin/students/:prn/edit", requireAdmin, loginLimiter, async (req, re
   res.redirect("/admin/students");
 });
 
+app.post("/admin/students/:prn/password", requireAdmin, loginLimiter, async (req, res, next) => {
+  try {
+    const db = readDb(req);
+    const student = db.students.find(s => s.prn === req.params.prn);
+    if (!student) { flash(req, "error", "Student not found."); return res.redirect("/admin/students"); }
+    const editPage = "/admin/students/" + encodeURIComponent(student.prn) + "/edit";
+    const reset = req.body.action === "reset";
+    const newPassword = reset ? config.defaultStudentPassword : String(req.body.newPassword || "");
+
+    if (!reset && (newPassword.length < 8 || newPassword.length > 72)) {
+      flash(req, "error", "The new password must be between 8 and 72 characters.");
+      return res.redirect(editPage);
+    }
+    if (!reset && newPassword !== String(req.body.confirmPassword || "")) {
+      flash(req, "error", "The new password and confirmation do not match.");
+      return res.redirect(editPage);
+    }
+
+    student.passwordHash = await bcrypt.hash(newPassword, 12);
+    audit(db, req.session.user.username, reset ? "STUDENT_PASSWORD_RESET" : "STUDENT_PASSWORD_SET_BY_ADMIN", student.prn);
+    writeDb(db);
+
+    flash(req, "success", reset
+      ? "Password for " + student.prn + " reset to " + config.defaultStudentPassword + "."
+      : "Password for " + student.prn + " has been changed.");
+    res.redirect(editPage);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/admin/departments", requireAdmin, (req, res) => {
+  const db = readDb(req);
+  const rows = db.departments.map(department => ({
+    ...department,
+    studentTotal: db.students.filter(s => s.department === department.code).length,
+    courseTotal: db.courses.filter(c => c.offeredBy === department.code).length
+  }));
+  res.render("admin-departments", { title: "Departments", departments: rows });
+});
+
+app.post("/admin/departments/:code/edit", requireAdmin, (req, res) => {
+  const db = readDb(req);
+  const department = db.departments.find(d => d.code === req.params.code);
+  if (!department) { flash(req, "error", "Department not found."); return res.redirect("/admin/departments"); }
+  const code = String(req.body.code || "").trim().toUpperCase();
+  const name = String(req.body.name || "").trim();
+  const others = db.departments.filter(d => d !== department);
+  if (!/^[A-Z0-9][A-Z0-9_-]{1,11}$/.test(code) || others.some(d => d.code === code)) {
+    flash(req, "error", "Enter a unique department code (2–12 letters, numbers, hyphens or underscores).");
+    return res.redirect("/admin/departments");
+  }
+  if (!name || name.length > 120 || others.some(d => d.name.toLowerCase() === name.toLowerCase())) {
+    flash(req, "error", "Enter a unique department name (maximum 120 characters).");
+    return res.redirect("/admin/departments");
+  }
+  const oldCode = department.code;
+  const previous = oldCode + ": " + department.name;
+  Object.assign(department, { code, name });
+  // Keep students and courses linked to the department when its code changes.
+  db.students.forEach(student => { if (student.department === oldCode) student.department = code; });
+  db.courses.forEach(course => { if (course.offeredBy === oldCode) course.offeredBy = code; });
+  audit(db, req.session.user.username, "DEPARTMENT_UPDATED", previous + " -> " + code + ": " + name);
+  writeDb(db);
+  flash(req, "success", "Department updated.");
+  res.redirect("/admin/departments");
+});
+
 app.get("/admin/courses", requireAdmin, (req, res) => {
   const db = readDb(req);
   const rows = db.courses.map(course => {

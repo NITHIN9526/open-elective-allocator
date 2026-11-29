@@ -39,6 +39,9 @@
       <a href="/admin/courses" class="<%= currentPath === '/admin/courses' ? 'active' : '' %>">
         <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg></span> Courses
       </a>
+      <a href="/admin/departments" class="<%= currentPath.startsWith('/admin/departments') ? 'active' : '' %>">
+        <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#list"></use></svg></span> Departments
+      </a>
       <div class="sidebar-section">Allocation</div>
       <a href="/admin/preferences" class="<%= currentPath === '/admin/preferences' ? 'active' : '' %>">
         <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#list"></use></svg></span> Preferences

@@ -49,7 +49,7 @@
                 <%= s.profileCompleted === true ? 'COMPLETED' : 'INCOMPLETE' %>
               </span>
             </td>
-            <td><a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(s.prn) %>/edit">Edit</a></td>
+            <td><a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(s.prn) %>/edit">Edit</a> <a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(s.prn) %>/edit#password">Password</a></td>
           </tr>
           <% }) %>
         </tbody>

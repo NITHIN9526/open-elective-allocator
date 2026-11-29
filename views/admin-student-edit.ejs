@@ -14,4 +14,16 @@
 <div class="form-group"><label class="form-label" for="academicYear">Academic year</label><input class="form-control" id="academicYear" name="academicYear" pattern="[0-9]{4}-[0-9]{2}" value="<%= student.academicYear || config.academicYear %>" required></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary">Save student details</button><a class="btn btn-secondary" href="/admin/students">Cancel</a></div>
 </form></div></div>
+<div class="card" id="password" style="max-width:760px;margin:20px auto"><div class="card-header"><h2>Change Student Password</h2></div><div class="card-body">
+<form method="post" action="/admin/students/<%= encodeURIComponent(student.prn) %>/password" class="form-stack">
+<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<div class="form-group"><label class="form-label" for="newPassword">New password</label><input class="form-control" id="newPassword" name="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required><small class="text-muted">Use 8–72 characters.</small></div>
+<div class="form-group"><label class="form-label" for="confirmPassword">Confirm new password</label><input class="form-control" id="confirmPassword" name="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+<div><button class="btn btn-primary" type="submit">Change password</button></div>
+</form>
+<form method="post" action="/admin/students/<%= encodeURIComponent(student.prn) %>/password" style="margin-top:18px" onsubmit="return confirm('Reset this student\'s password to the default?');">
+<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<input type="hidden" name="action" value="reset">
+<button class="btn btn-secondary" type="submit">Reset to default password (<%= config.defaultStudentPassword %>)</button>
+</form></div></div>
 <%- include("partials/footer") %>

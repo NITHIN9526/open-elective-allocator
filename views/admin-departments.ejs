@@ -1,0 +1,31 @@
+<%- include("partials/header", { title }) %>
+
+<div class="page-heading">
+  <span class="eyebrow">ADMINISTRATION</span>
+  <h1>Departments</h1>
+  <p class="text-muted">Edit department names and codes. Students and courses stay linked when a code changes.</p>
+</div>
+
+<div class="course-admin-grid">
+  <% departments.forEach((d, i) => { %>
+  <div class="card course-admin-card">
+    <div class="card-body">
+      <form method="post" action="/admin/departments/<%= encodeURIComponent(d.code) %>/edit" class="form-stack">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-group">
+          <label class="form-label" for="dept-code-<%= i %>">Department code</label>
+          <input class="form-control" id="dept-code-<%= i %>" name="code" required maxlength="12" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,11}" value="<%= d.code %>">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="dept-name-<%= i %>">Department name</label>
+          <input class="form-control" id="dept-name-<%= i %>" name="name" required maxlength="120" value="<%= d.name %>">
+        </div>
+        <small class="text-muted">Students: <%= d.studentTotal %> · Courses: <%= d.courseTotal %></small>
+        <div><button class="btn btn-primary btn-sm" type="submit">Save department</button></div>
+      </form>
+    </div>
+  </div>
+  <% }) %>
+</div>
+
+<%- include("partials/footer") %>
