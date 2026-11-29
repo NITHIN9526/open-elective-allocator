@@ -172,6 +172,10 @@ A new application data file contains the six college department reference record
 
 **PostgreSQL status:** PostgreSQL schema files and the `npm run db:migrate` command are included as a database foundation. The live application routes and session storage have not yet been migrated to PostgreSQL. The Docker Compose setup intentionally does not start PostgreSQL because the current application does not use it. Running migrations alone does not change the live data store.
 
+## Deploying on Vercel + Neon
+
+See `docs/VERCEL_NEON_SETUP.md`. Setting `DATABASE_URL` switches storage and sessions to PostgreSQL.
+
 ## Important deployment limitation
 
 The current JSON file store and Express in-memory session store are intended for local development or a controlled, single-instance demonstration. Do not treat this build as production-ready for public access or concurrent institutional use with real student records.

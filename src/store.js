@@ -2,8 +2,14 @@ const fs = require("fs");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 
+const { getPool } = require("./database");
+
 const DATA_DIR = path.join(__dirname, "..", "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
+// With DATABASE_URL set (Neon/Postgres) the whole portal state is stored as one JSONB row.
+// Without it, the original local JSON file is used (local development / Docker volume).
+const usePostgres = () => Boolean(process.env.DATABASE_URL);
+const CTX = Symbol("dbRequestContext");
 
 // These are the college's department reference records, not student/demo data.
 const departments = [
@@ -104,23 +110,149 @@ function removeLegacyDemoData(db) {
   return changed;
 }
 
-function readDb() {
-  ensureDir();
-  if (!fs.existsSync(DB_FILE)) seedDatabase(false);
-  const db = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
-  if (removeLegacyDemoData(db)) writeDb(db);
+
+// ---------------------------------------------------------------------------
+// Storage backends
+// ---------------------------------------------------------------------------
+const fileBackend = {
+  async begin() { return {}; },
+  async load() {
+    ensureDir();
+    if (!fs.existsSync(DB_FILE)) this.write(freshDb());
+    return JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+  },
+  write(db) {
+    ensureDir();
+    const temp = DB_FILE + ".tmp";
+    fs.writeFileSync(temp, JSON.stringify(db, null, 2), "utf8");
+    fs.renameSync(temp, DB_FILE);
+  },
+  async save(_handle, db) { this.write(db); },
+  async finish() {}
+};
+
+let schemaReady;
+function ensureSchema() {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      const pool = getPool();
+      await pool.query(`CREATE TABLE IF NOT EXISTS app_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        data JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`);
+      await pool.query(`CREATE TABLE IF NOT EXISTS user_sessions (
+        sid VARCHAR NOT NULL PRIMARY KEY,
+        sess JSON NOT NULL,
+        expire TIMESTAMP(6) NOT NULL
+      )`);
+      await pool.query("CREATE INDEX IF NOT EXISTS idx_user_sessions_expire ON user_sessions (expire)");
+      await pool.query("DELETE FROM user_sessions WHERE expire < NOW()");
+    })().catch(error => { schemaReady = undefined; throw error; });
+  }
+  return schemaReady;
+}
+
+const pgBackend = {
+  // Write requests run inside a transaction that locks the single state row,
+  // so concurrent POSTs (e.g. many students saving preferences) queue up instead
+  // of overwriting each other.
+  async begin(lock) {
+    await ensureSchema();
+    if (!lock) return { client: null };
+    const client = await getPool().connect();
+    try { await client.query("BEGIN"); } catch (error) { client.release(); throw error; }
+    return { client };
+  },
+  async load(handle) {
+    const runner = handle.client || getPool();
+    const suffix = handle.client ? " FOR UPDATE" : "";
+    let result = await runner.query("SELECT data FROM app_state WHERE id = 1" + suffix);
+    if (!result.rowCount) {
+      await runner.query(
+        "INSERT INTO app_state (id, data) VALUES (1, $1::jsonb) ON CONFLICT (id) DO NOTHING",
+        [JSON.stringify(freshDb())]
+      );
+      result = await runner.query("SELECT data FROM app_state WHERE id = 1" + suffix);
+    }
+    return result.rows[0].data;
+  },
+  async save(handle, db) {
+    const runner = handle.client || getPool();
+    await runner.query("UPDATE app_state SET data = $1::jsonb, updated_at = NOW() WHERE id = 1", [JSON.stringify(db)]);
+  },
+  async finish(handle, ok) {
+    if (!handle.client) return;
+    try { await handle.client.query(ok ? "COMMIT" : "ROLLBACK"); }
+    finally { handle.client.release(); handle.client = null; }
+  }
+};
+
+const backend = () => (usePostgres() ? pgBackend : fileBackend);
+
+// ---------------------------------------------------------------------------
+// Per-request database access
+// ---------------------------------------------------------------------------
+// attachDb loads the portal state once per request. Route code keeps calling
+// readDb(req) / writeDb(db) synchronously; changes are persisted (and, for Postgres,
+// committed) just before the response is sent.
+async function attachDb(req, res, next) {
+  const b = backend();
+  const ctx = { handle: null, snapshot: null, dirty: false, done: false };
+  try {
+    ctx.handle = await b.begin(!["GET", "HEAD", "OPTIONS"].includes(req.method));
+    ctx.snapshot = await b.load(ctx.handle);
+    if (removeLegacyDemoData(ctx.snapshot)) ctx.dirty = true;
+  } catch (error) {
+    if (ctx.handle) await b.finish(ctx.handle, false).catch(() => {});
+    return next(error);
+  }
+  req.dbCtx = ctx;
+
+  const originalEnd = res.end;
+  res.end = function patchedEnd(...args) {
+    res.end = originalEnd;
+    if (ctx.done) return originalEnd.apply(res, args);
+    ctx.done = true;
+    (async () => {
+      if (ctx.dirty) await b.save(ctx.handle, ctx.snapshot);
+      await b.finish(ctx.handle, true);
+    })().then(
+      () => originalEnd.apply(res, args),
+      error => {
+        console.error("Failed to save portal data:", error.message);
+        b.finish(ctx.handle, false).catch(() => {});
+        res.statusCode = 500;
+        res.removeHeader("Location");
+        res.removeHeader("Content-Length");
+        res.removeHeader("ETag");
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        originalEnd.call(res, "Your changes could not be saved. Please go back and try again.");
+      }
+    );
+    return res;
+  };
+  // Client disconnected before we answered: release the lock without saving.
+  res.on("close", () => {
+    if (!ctx.done) {
+      ctx.done = true;
+      b.finish(ctx.handle, false).catch(() => {});
+    }
+  });
+  next();
+}
+
+function readDb(req) {
+  if (!req || !req.dbCtx) throw new Error("readDb(req) must be called inside a request after attachDb.");
+  const db = structuredClone(req.dbCtx.snapshot);
+  Object.defineProperty(db, CTX, { value: req.dbCtx, enumerable: false });
   return db;
 }
 function writeDb(db) {
-  ensureDir();
-  const temp = DB_FILE + ".tmp";
-  fs.writeFileSync(temp, JSON.stringify(db, null, 2), "utf8");
-  fs.renameSync(temp, DB_FILE);
-}
-function seedDatabase(force = false) {
-  ensureDir();
-  if (!force && fs.existsSync(DB_FILE)) return;
-  writeDb(freshDb());
+  const ctx = db && db[CTX];
+  if (!ctx) throw new Error("writeDb(db) needs a database object returned by readDb(req).");
+  ctx.snapshot = JSON.parse(JSON.stringify(db));
+  ctx.dirty = true;
 }
 function audit(db, actor, action, details) {
   db.audit ||= [];
@@ -129,4 +261,4 @@ function audit(db, actor, action, details) {
   db.audit.unshift({ id: db.counters.audit++, actor, action, details, at: new Date().toISOString() });
   db.audit = db.audit.slice(0, 1000);
 }
-module.exports = { readDb, writeDb, seedDatabase, audit, DB_FILE };
+module.exports = { attachDb, readDb, writeDb, audit, ensureSchema, usePostgres, DB_FILE };

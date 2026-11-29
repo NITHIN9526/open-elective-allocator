@@ -7,10 +7,9 @@ const rateLimit = require("express-rate-limit");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 const config = require("./src/config");
-const { readDb, writeDb, seedDatabase, audit } = require("./src/store");
+const { attachDb, readDb, writeDb, audit, usePostgres } = require("./src/store");
 const { requireAuth, requireStudent, requireAdmin, csrf } = require("./src/middleware");
 
-seedDatabase(false);
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
@@ -26,13 +25,26 @@ app.set("views", path.join(__dirname, "views"));
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.urlencoded({ extended: true, limit: "20kb", parameterLimit: 200 }));
 app.use(express.static(path.join(__dirname, "public")));
+let sessionStore;
+if (usePostgres()) {
+  // Sessions live in Postgres so logins survive restarts and work across serverless instances.
+  const PgSession = require("connect-pg-simple")(session);
+  sessionStore = new PgSession({
+    pool: require("./src/database").getPool(),
+    tableName: "user_sessions",
+    createTableIfMissing: false,   // table is created by src/store.js ensureSchema()
+    pruneSessionInterval: false    // expired rows are pruned on cold start
+  });
+}
 app.use(session({
+  store: sessionStore,
   name: "open_elective_sid",
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: "lax", secure: IS_PRODUCTION, maxAge: config.sessionMaxAgeMs }
 }));
+app.use(attachDb);
 app.use(csrf);
 app.use((req, res, next) => {
   res.locals.user = req.session.user || null;
@@ -51,7 +63,7 @@ function flash(req, type, message) { req.session.flash = { type, message }; }
 function currentStudent(db, req) { return db.students.find(s => s.prn === req.session.user.prn); }
 
 function requireCompletedProfile(req, res, next) {
-  const db = readDb();
+  const db = readDb(req);
   const student = currentStudent(db, req);
 
   if (!student) {
@@ -76,7 +88,7 @@ app.get("/", (req, res) => res.redirect(req.session.user ? (req.session.user.rol
 
 app.get("/login", (req, res) => {
   if (req.session.user) return res.redirect(req.session.user.role === "STUDENT" ? "/student" : "/admin");
-  const db = readDb();
+  const db = readDb(req);
   res.render("landing", { title: "Open Elective Portal", stats: { departments: db.departments.length, courses: db.courses.length, students: db.students.length } });
 });
 
@@ -92,7 +104,7 @@ function authenticateAccount(req, res, next, accountType) {
     return res.status(400).render(view, { title, error: "Enter your username and password." });
   }
 
-  const db = readDb();
+  const db = readDb(req);
   const student = isStudentLogin
     ? db.students.find(item => item.prn === normalizedId && item.passwordHash)
     : null;
@@ -151,7 +163,7 @@ app.post("/register", loginLimiter, async (req, res) => {
   if (!prn || password.length < 10 || password.length > 72 || password !== confirm) {
     return res.status(400).render("register", { title: "Student registration", error: "Enter a valid PRN. Password must be 10–72 characters and both password fields must match." });
   }
-  const db = readDb();
+  const db = readDb(req);
   const student = db.students.find(s => s.prn === prn);
   if (!student) return res.status(404).render("register", { title: "Student registration", error: "This PRN is not present in the student roster. Please contact the administrator." });
   if (student.accountStatus !== "NOT_REGISTERED") return res.status(409).render("register", { title: "Student registration", error: "This PRN has already registered or is not eligible to register." });
@@ -179,7 +191,7 @@ app.post("/admin/change-password", requireAdmin, loginLimiter, async (req, res, 
     const currentPassword = String(req.body.currentPassword || "");
     const newPassword = String(req.body.newPassword || "");
     const confirmPassword = String(req.body.confirmPassword || "");
-    const db = readDb();
+    const db = readDb(req);
     const username = String(req.session.user.username || "");
     const admin = db.admins.find(item =>
       item.active && item.username.toLowerCase() === username.toLowerCase()
@@ -239,7 +251,7 @@ app.post("/admin/change-password", requireAdmin, loginLimiter, async (req, res, 
 });
 
 app.get("/student/profile", requireStudent, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = currentStudent(db, req);
 
   if (!student || student.accountStatus !== "ACTIVE") {
@@ -265,7 +277,7 @@ app.get("/student/profile", requireStudent, (req, res) => {
 });
 
 app.post("/student/profile", requireStudent, loginLimiter, async (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = currentStudent(db, req);
 
   if (!student || student.accountStatus !== "ACTIVE") {
@@ -321,7 +333,7 @@ app.post("/student/profile", requireStudent, loginLimiter, async (req, res) => {
 });
 
 app.post("/student/profile/request", requireStudent, requireCompletedProfile, loginLimiter, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = currentStudent(db, req);
   const details = String(req.body.details || "").trim();
   if (!details || details.length < 10 || details.length > 1000) {
@@ -354,7 +366,7 @@ app.post("/student/profile/request", requireStudent, requireCompletedProfile, lo
 });
 
 app.get("/student", requireStudent, requireCompletedProfile, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = currentStudent(db, req);
   const prefs = db.preferences.filter(p => p.prn === student.prn).sort((a,b) => a.rank - b.rank);
   const allotment = db.allotments.find(a => a.prn === student.prn) || null;
@@ -362,7 +374,7 @@ app.get("/student", requireStudent, requireCompletedProfile, (req, res) => {
 });
 
 app.post("/student/preferences", requireStudent, requireCompletedProfile, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   if (!db.meta.preferencesOpen) { flash(req, "error", "Preference submission is currently closed."); return res.redirect("/student"); }
   const student = currentStudent(db, req);
   const submittedRanks = req.body.ranks && typeof req.body.ranks === "object" ? req.body.ranks : {};
@@ -393,7 +405,7 @@ app.post("/student/preferences", requireStudent, requireCompletedProfile, (req, 
 });
 
 app.get("/admin", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const pending = db.students.filter(s => s.accountStatus === "PENDING");
   const active = db.students.filter(s => s.accountStatus === "ACTIVE");
   const registered = db.students.filter(s => s.accountStatus !== "NOT_REGISTERED");
@@ -439,7 +451,7 @@ app.get("/admin", requireAdmin, (req, res) => {
 });
 
 app.get("/admin/registration-requests", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const pendingRegistrations = db.students
     .filter(student => student.accountStatus === "PENDING")
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
@@ -455,7 +467,7 @@ app.get("/admin/registration-requests", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/students/approve-selected", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const submitted = req.body.prns;
   const selectedPrns = [...new Set((Array.isArray(submitted) ? submitted : submitted ? [submitted] : [])
     .map(value => String(value).trim()).filter(Boolean))];
@@ -485,7 +497,7 @@ app.post("/admin/students/approve-selected", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/students/approve-all", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const pendingStudents = db.students.filter(student => student.accountStatus === "PENDING");
 
   if (!pendingStudents.length) {
@@ -503,7 +515,7 @@ app.post("/admin/students/approve-all", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/students/:prn/approve", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = db.students.find(s => s.prn === req.params.prn);
   if (!student || student.accountStatus !== "PENDING") { flash(req, "error", "Student not found or not pending."); return res.redirect("/admin"); }
   student.accountStatus = "ACTIVE";
@@ -514,7 +526,7 @@ app.post("/admin/students/:prn/approve", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/students/:prn/reject", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = db.students.find(s => s.prn === req.params.prn);
   if (!student || student.accountStatus !== "PENDING") { flash(req, "error", "Student not found or not pending."); return res.redirect("/admin"); }
   student.accountStatus = "REJECTED";
@@ -526,18 +538,18 @@ app.post("/admin/students/:prn/reject", requireAdmin, (req, res) => {
 });
 
 app.get("/admin/students", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   res.render("admin-students", { title: "Student management", students: db.students });
 });
 
 app.get("/admin/profile-requests", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const requests = (db.profileRequests || []).slice().sort((a,b) => new Date(b.requestedAt) - new Date(a.requestedAt));
   res.render("admin-profile-requests", { title: "Profile Update Requests", requests });
 });
 
 app.post("/admin/profile-requests/:id/:decision", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const request = (db.profileRequests || []).find(r => String(r.id) === String(req.params.id));
   if (!request || request.status !== "PENDING" || !["approve", "reject"].includes(req.params.decision)) {
     flash(req, "error", "Request not found or already reviewed.");
@@ -554,14 +566,14 @@ app.post("/admin/profile-requests/:id/:decision", requireAdmin, (req, res) => {
 });
 
 app.get("/admin/students/:prn/edit", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = db.students.find(s => s.prn === req.params.prn);
   if (!student) { flash(req, "error", "Student not found."); return res.redirect("/admin/students"); }
   res.render("admin-student-edit", { title: "Edit Student", student, departments: db.departments, error: null });
 });
 
 app.post("/admin/students/:prn/edit", requireAdmin, loginLimiter, async (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = db.students.find(s => s.prn === req.params.prn);
   if (!student) { flash(req, "error", "Student not found."); return res.redirect("/admin/students"); }
   const mobile = String(req.body.mobile || "").replace(/[\s-]/g, "");
@@ -593,7 +605,7 @@ app.post("/admin/students/:prn/edit", requireAdmin, loginLimiter, async (req, re
 });
 
 app.get("/admin/courses", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const rows = db.courses.map(course => {
     const courseAllotments = db.allotments.filter(a => a.courseId === course.id);
     const used = courseAllotments.filter(a => ["PROPOSED","APPROVED"].includes(a.status)).length;
@@ -611,7 +623,7 @@ app.get("/admin/courses", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/courses", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const id = String(req.body.id || "").trim().toUpperCase();
   const name = String(req.body.name || "").trim();
   const offeredBy = String(req.body.offeredBy || "").trim().toUpperCase();
@@ -634,7 +646,7 @@ app.post("/admin/courses", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/courses/:id/edit", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const course = db.courses.find(c => c.id === req.params.id);
   if (!course) { flash(req, "error", "Course not found."); return res.redirect("/admin/courses"); }
   const name = String(req.body.name || "").trim();
@@ -656,7 +668,7 @@ app.post("/admin/courses/:id/edit", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/courses/:id/delete", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const course = db.courses.find(c => c.id === req.params.id);
   if (!course) { flash(req, "error", "Course not found."); return res.redirect("/admin/courses"); }
   const preferenceCount = db.preferences.filter(p => p.courseId === course.id).length;
@@ -673,7 +685,7 @@ app.post("/admin/courses/:id/delete", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/courses/:id/capacity", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const course = db.courses.find(c => c.id === req.params.id);
   const capacity = Number(req.body.capacity);
   if (!course || !Number.isInteger(capacity) || capacity < 1 || capacity > 500) { flash(req, "error", "Enter a valid capacity from 1 to 500."); return res.redirect("/admin/courses"); }
@@ -690,7 +702,7 @@ app.post("/admin/courses/:id/capacity", requireAdmin, (req, res) => {
 });
 
 app.get("/admin/preferences", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const rows = db.students.map(s => ({
     student: s,
     preferences: db.preferences.filter(p => p.prn === s.prn).sort((a,b) => a.rank-b.rank).map(p => ({ ...p, course: db.courses.find(c => c.id === p.courseId) }))
@@ -699,7 +711,7 @@ app.get("/admin/preferences", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/preferences/toggle", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   db.meta.preferencesOpen = !db.meta.preferencesOpen;
   audit(db, req.session.user.username, "PREFERENCE_WINDOW_TOGGLED", String(db.meta.preferencesOpen));
   writeDb(db);
@@ -708,7 +720,7 @@ app.post("/admin/preferences/toggle", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/allocation/run", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   if (db.meta.preferencesOpen) { flash(req, "error", "Close preference submission before running allocation."); return res.redirect("/admin"); }
   db.allotments = [];
   const preferenceMap = new Map();
@@ -761,7 +773,7 @@ app.post("/admin/allocation/run", requireAdmin, (req, res) => {
 });
 
 app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const activeStudents = db.students
     .filter(student => student.accountStatus === "ACTIVE")
     .map(student => ({
@@ -783,7 +795,7 @@ app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/manual-allocation/:prn", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const student = db.students.find(item => item.prn === req.params.prn && item.accountStatus === "ACTIVE");
   if (!student) {
     flash(req, "error", "Active student not found.");
@@ -848,7 +860,7 @@ app.post("/admin/manual-allocation/:prn", requireAdmin, (req, res) => {
 });
 
 app.get("/admin/allotments", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const rows = db.allotments.map(a => ({
     ...a,
     student: db.students.find(s => s.prn === a.prn),
@@ -858,7 +870,7 @@ app.get("/admin/allotments", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/allotments/:prn/approve", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const row = db.allotments.find(a => a.prn === req.params.prn);
   if (!row || row.status !== "PROPOSED") { flash(req, "error", "Only proposed allotments can be approved."); return res.redirect("/admin/allotments"); }
   row.status = "APPROVED";
@@ -872,7 +884,7 @@ app.post("/admin/allotments/:prn/approve", requireAdmin, (req, res) => {
 });
 
 app.post("/admin/allotments/:prn/reject", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const row = db.allotments.find(a => a.prn === req.params.prn);
   if (!row || row.status !== "PROPOSED") { flash(req, "error", "Only proposed allotments can be rejected."); return res.redirect("/admin/allotments"); }
   row.status = "REJECTED";
@@ -886,12 +898,12 @@ app.post("/admin/allotments/:prn/reject", requireAdmin, (req, res) => {
 });
 
 app.get("/admin/audit", requireAdmin, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   res.render("admin-audit", { title: "Audit log", entries: db.audit });
 });
 
 app.get("/student/result", requireStudent, requireCompletedProfile, (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const result = db.allotments.find(a => a.prn === req.session.user.prn);
   const course = result && result.courseId ? db.courses.find(c => c.id === result.courseId) : null;
   res.render("student-result", { title: "My allotment", result, course });
@@ -903,6 +915,10 @@ app.use((err, req, res, next) => {
   res.status(500).render("error", { title: "Something went wrong", message: "An unexpected server error occurred. Check the terminal for details." });
 });
 
-app.listen(PORT, () => {
-  console.log(`Open Elective Portal running at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Open Elective Portal running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

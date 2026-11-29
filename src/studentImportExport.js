@@ -109,7 +109,7 @@ function studentExportRows(db) {
 }
 router.use(requireAdmin, ensureCsrf);
 router.get("/", (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const preview = req.session.studentImportPreview || null;
   res.render("admin-student-data", {
     title: "Student Data Import & Export", departments: db.departments,
@@ -121,7 +121,7 @@ router.get("/", (req, res) => {
 router.post("/preview", upload.single("studentFile"), verifyCsrf, (req, res) => {
   try {
     if (!req.file) throw new Error("Choose an Excel or CSV file first.");
-    const db = readDb();
+    const db = readDb(req);
     const rawRows = parseWorkbook(req.file.buffer);
     if (rawRows.length > 10000) throw new Error("A maximum of 10,000 student rows can be imported at once.");
     const result = validateRows(rawRows, db);
@@ -138,7 +138,7 @@ router.post("/confirm", express.urlencoded({ extended: false }), verifyCsrf, (re
     req.session.studentImportError = "Your import preview expired. Upload the file again.";
     return res.redirect("/admin/student-data");
   }
-  const db = readDb();
+  const db = readDb(req);
   let inserted = 0;
   let updated = 0;
   preview.valid.forEach(record => {
@@ -176,7 +176,7 @@ router.post("/cancel", express.urlencoded({ extended: false }), verifyCsrf, (req
   res.redirect("/admin/student-data");
 });
 router.get("/export", (req, res) => {
-  const db = readDb();
+  const db = readDb(req);
   const dept = clean(req.query.department).toUpperCase();
   const status = clean(req.query.status).toUpperCase();
   const rows = studentExportRows(db).filter(row => (!dept || row.Dept_Code === dept) && (!status || row.Account_Status === status));
