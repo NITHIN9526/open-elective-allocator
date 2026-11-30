@@ -58,6 +58,15 @@ function courseDemand(db, member) {
   return { courses, totalStudents: everyone.size };
 }
 
+// How many of the department's students have saved their course preferences (same rule as the admin chart).
+function savedSummary(db, member) {
+  const savedPrns = new Set(db.preferences.map(p => p.prn));
+  const students = db.students.filter(student => student.department === member.department);
+  const saved = students.filter(student => savedPrns.has(student.prn)).length;
+  const total = students.length;
+  return { total, saved, notSaved: total - saved, percent: total ? Math.round((saved / total) * 100) : 0 };
+}
+
 // The allocation page: the department's active students and the courses they may take.
 // CGPA and preferences are included only if those permissions are also given.
 function allocationPage(db, member) {
@@ -284,8 +293,10 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
   app.get("/staff", requireStaff, (req, res) => {
     const db = readDb(req);
     const member = req.staffMember;
+    // The saved / not saved summary is only counts: always for an HOD, for a tutor only with the preferences permission.
+    const saved = member.role === "HOD" || member.permissions.preferences ? savedSummary(db, member) : null;
     res.render("staff-dashboard", {
-      title: "Department students", member, roleName: ROLES[member.role], semester: config.semester,
+      title: "Department students", member, roleName: ROLES[member.role], semester: config.semester, saved,
       ...staffTable(db, member)
     });
   });

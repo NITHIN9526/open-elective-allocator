@@ -14,6 +14,35 @@
   <% } %>
 </div>
 
+<% if (saved) { %>
+<div class="card mb-md">
+  <div class="card-header">
+    <h2>Saved Preferences</h2>
+    <span class="badge badge-gray"><%= saved.saved %> of <%= saved.total %> students</span>
+  </div>
+  <div class="card-body">
+    <% if (!saved.total) { %>
+      <div class="empty text-sm">No students in your department yet.</div>
+    <% } else { %>
+    <div class="donut-row">
+      <div class="donut" role="img" aria-label="<%= saved.saved %> of <%= saved.total %> students have saved their preferences (<%= saved.percent %> percent)">
+        <svg viewBox="0 0 42 42" aria-hidden="true">
+          <circle class="donut-ring waiting" cx="21" cy="21" r="15.9155" fill="none" stroke-width="6"></circle>
+          <% if (saved.saved) { %><circle class="donut-ring saved" cx="21" cy="21" r="15.9155" fill="none" stroke-width="6" stroke-dasharray="<%= (saved.saved / saved.total * 100).toFixed(2) %> <%= (100 - saved.saved / saved.total * 100).toFixed(2) %>" stroke-dashoffset="25"></circle><% } %>
+        </svg>
+        <div class="donut-center"><strong><%= saved.percent %>%</strong><small>saved</small></div>
+      </div>
+      <ul class="donut-legend">
+        <li><i class="chart-key saved"></i><span>Saved</span><strong><%= saved.saved %></strong></li>
+        <li><i class="chart-key waiting"></i><span>Not yet saved</span><strong><%= saved.notSaved %></strong></li>
+        <li class="donut-total"><span>Total students</span><strong><%= saved.total %></strong></li>
+      </ul>
+    </div>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
 <% if (!columns.length) { %>
   <div class="card"><div class="card-body"><%= staffAccess && (staffAccess.demand || staffAccess.allocate) ? "The student list isn't turned on for your account. Use the links at the top for your other pages." : "You don't have access to any student data yet. Your administrator can turn it on for you." %></div></div>
 <% } else { %>
