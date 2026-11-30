@@ -33,7 +33,7 @@
         <table id="staff-students">
           <thead><tr><th>Sl No</th><% columns.forEach(column => { %><th><%= column %></th><% }) %></tr></thead>
           <tbody>
-            <% rows.forEach((row, index) => { %><tr><td><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach(line => { %><div><%= line %></div><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %></tr><% }) %>
+            <% rows.forEach((row, index) => { %><tr><td><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %></tr><% }) %>
           </tbody>
         </table>
       </div>

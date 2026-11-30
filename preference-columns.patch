@@ -1,0 +1,105 @@
+diff --git a/src/staff.js b/src/staff.js
+index 8b8c368..78df3e1 100644
+--- a/src/staff.js
++++ b/src/staff.js
+@@ -63,7 +63,7 @@ function ownStudentChoices(db, member) {
+     .map(student => ({
+       prn: student.prn, name: student.name,
+       choices: db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+-        .sort((a, b) => a.rank - b.rank).map(p => ({ rank: p.rank, name: courseName(p.courseId) }))
++        .sort((a, b) => a.rank - b.rank).map(p => ({ rank: p.rank, name: courseName(p.courseId), id: p.courseId }))
+     }));
+ }
+ 
+@@ -90,7 +90,7 @@ function allocationPage(db, member) {
+         cgpa: allowed.details ? student.cgpa : null,
+         choices: !allowed.preferences ? [] : db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+           .sort((a, b) => a.rank - b.rank)
+-          .map(p => ({ rank: p.rank, name: (db.courses.find(item => item.id === p.courseId) || {}).name || p.courseId })),
++          .map(p => ({ rank: p.rank, id: p.courseId, name: (db.courses.find(item => item.id === p.courseId) || {}).name || p.courseId })),
+         current: course ? { id: course.id, name: course.name, status: allotment.status } : null,
+         options
+       };
+@@ -107,7 +107,7 @@ function staffTable(db, member) {
+   const columns = ["PRN", "Name"];
+   const showContact = member.role !== "HOD"; // HODs don't see students' phone numbers or emails
+   if (allowed.details) columns.push("CGPA", ...(showContact ? ["Mobile", "Email"] : []), "Profile status");
+-  if (allowed.preferences) columns.push("Course preferences");
++  if (allowed.preferences) for (let i = 1; i <= config.maxPreferences; i++) columns.push("Preference " + i);
+   if (allowed.allotments) columns.push("Allotted course");
+   const rows = db.students
+     .filter(student => student.department === member.department)
+@@ -119,10 +119,11 @@ function staffTable(db, member) {
+           student.profileCompleted ? "Completed" : "Incomplete");
+       }
+       if (allowed.preferences) {
+-        // A list: shown one per line ("Preference 1: ...") on the page and in downloads.
+-        row.push(db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+-          .sort((a, b) => a.rank - b.rank)
+-          .map(p => "Preference " + p.rank + ": " + courseName(p.courseId)));
++        // One cell per preference: course name, with the course code under it.
++        for (let rank = 1; rank <= config.maxPreferences; rank++) {
++          const choice = db.preferences.find(p => p.prn === student.prn && p.rank === rank);
++          row.push(choice ? [courseName(choice.courseId), choice.courseId] : "");
++        }
+       }
+       if (allowed.allotments) {
+         const allotment = db.allotments.find(a => a.prn === student.prn);
+diff --git a/views/staff-allocation.ejs b/views/staff-allocation.ejs
+index d1b115b..bfdf9df 100644
+--- a/views/staff-allocation.ejs
++++ b/views/staff-allocation.ejs
+@@ -44,7 +44,7 @@
+     <p class="search-empty" data-search-empty="hod-students" role="status" hidden>No student matches that name or PRN.</p>
+     <div class="table-wrap">
+       <table id="hod-students">
+-        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><% if (showCgpa) { %><th>CGPA</th><% } %><% if (showChoices) { %><th>Preferences</th><% } %><th>Current course</th><th>Assign / Update course</th></tr></thead>
++        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><% if (showCgpa) { %><th>CGPA</th><% } %><% if (showChoices) { %><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Preference <%= i %></th><% } %><% } %><th>Current course</th><th>Assign / Update course</th></tr></thead>
+         <tbody>
+           <% students.forEach((student, index) => { %>
+           <tr data-search="<%= student.name + ' | ' + student.prn %>">
+@@ -53,7 +53,9 @@
+             <td><strong><%= student.name %></strong></td>
+             <% if (showCgpa) { %><td><%= Number(student.cgpa || 0).toFixed(2) %></td><% } %>
+             <% if (showChoices) { %>
+-            <td><% if (!student.choices.length) { %><span class="text-muted">Not saved</span><% } %><% student.choices.forEach(choice => { %><div>Preference <%= choice.rank %>: <%= choice.name %></div><% }) %></td>
++            <% for (let i = 1; i <= config.maxPreferences; i++) { const choice = student.choices.find(c => c.rank === i); %>
++            <td><% if (!choice) { %><span class="text-muted">—</span><% } else { %><strong><%= choice.name %></strong><small><%= choice.id %></small><% } %></td>
++            <% } %>
+             <% } %>
+             <td>
+               <% if (student.current) { %>
+diff --git a/views/staff-courses.ejs b/views/staff-courses.ejs
+index 1c66edf..a9ddfd3 100644
+--- a/views/staff-courses.ejs
++++ b/views/staff-courses.ejs
+@@ -70,12 +70,14 @@
+     <% } else { %>
+     <div class="table-wrap">
+       <table>
+-        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Course preferences</th></tr></thead>
++        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Preference <%= i %></th><% } %></tr></thead>
+         <tbody>
+           <% ownChoices.forEach((s, i) => { %>
+           <tr>
+             <td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td>
+-            <td><% if (!s.choices.length) { %><span class="text-muted">Not saved</span><% } %><% s.choices.forEach(ch => { %><div>Preference <%= ch.rank %>: <%= ch.name %></div><% }) %></td>
++            <% for (let i = 1; i <= config.maxPreferences; i++) { const ch = s.choices.find(x => x.rank === i); %>
++            <td><% if (!ch) { %><span class="text-muted">—</span><% } else { %><strong><%= ch.name %></strong><small><%= ch.id %></small><% } %></td>
++            <% } %>
+           </tr>
+           <% }) %>
+         </tbody>
+diff --git a/views/staff-dashboard.ejs b/views/staff-dashboard.ejs
+index 0c1c326..db02a5d 100644
+--- a/views/staff-dashboard.ejs
++++ b/views/staff-dashboard.ejs
+@@ -33,7 +33,7 @@
+         <table id="staff-students">
+           <thead><tr><th>Sl No</th><% columns.forEach(column => { %><th><%= column %></th><% }) %></tr></thead>
+           <tbody>
+-            <% rows.forEach((row, index) => { %><tr><td><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach(line => { %><div><%= line %></div><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %></tr><% }) %>
++            <% rows.forEach((row, index) => { %><tr><td><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %></tr><% }) %>
+           </tbody>
+         </table>
+       </div>

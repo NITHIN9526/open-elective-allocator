@@ -63,7 +63,7 @@ function ownStudentChoices(db, member) {
     .map(student => ({
       prn: student.prn, name: student.name,
       choices: db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
-        .sort((a, b) => a.rank - b.rank).map(p => ({ rank: p.rank, name: courseName(p.courseId) }))
+        .sort((a, b) => a.rank - b.rank).map(p => ({ rank: p.rank, name: courseName(p.courseId), id: p.courseId }))
     }));
 }
 
@@ -90,7 +90,7 @@ function allocationPage(db, member) {
         cgpa: allowed.details ? student.cgpa : null,
         choices: !allowed.preferences ? [] : db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
           .sort((a, b) => a.rank - b.rank)
-          .map(p => ({ rank: p.rank, name: (db.courses.find(item => item.id === p.courseId) || {}).name || p.courseId })),
+          .map(p => ({ rank: p.rank, id: p.courseId, name: (db.courses.find(item => item.id === p.courseId) || {}).name || p.courseId })),
         current: course ? { id: course.id, name: course.name, status: allotment.status } : null,
         options
       };
@@ -107,7 +107,7 @@ function staffTable(db, member) {
   const columns = ["PRN", "Name"];
   const showContact = member.role !== "HOD"; // HODs don't see students' phone numbers or emails
   if (allowed.details) columns.push("CGPA", ...(showContact ? ["Mobile", "Email"] : []), "Profile status");
-  if (allowed.preferences) columns.push("Course preferences");
+  if (allowed.preferences) for (let i = 1; i <= config.maxPreferences; i++) columns.push("Preference " + i);
   if (allowed.allotments) columns.push("Allotted course");
   const rows = db.students
     .filter(student => student.department === member.department)
@@ -119,10 +119,11 @@ function staffTable(db, member) {
           student.profileCompleted ? "Completed" : "Incomplete");
       }
       if (allowed.preferences) {
-        // A list: shown one per line ("Preference 1: ...") on the page and in downloads.
-        row.push(db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
-          .sort((a, b) => a.rank - b.rank)
-          .map(p => "Preference " + p.rank + ": " + courseName(p.courseId)));
+        // One cell per preference: course name, with the course code under it.
+        for (let rank = 1; rank <= config.maxPreferences; rank++) {
+          const choice = db.preferences.find(p => p.prn === student.prn && p.rank === rank);
+          row.push(choice ? [courseName(choice.courseId), choice.courseId] : "");
+        }
       }
       if (allowed.allotments) {
         const allotment = db.allotments.find(a => a.prn === student.prn);

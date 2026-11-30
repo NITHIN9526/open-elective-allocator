@@ -70,12 +70,14 @@
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Course preferences</th></tr></thead>
+        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Preference <%= i %></th><% } %></tr></thead>
         <tbody>
           <% ownChoices.forEach((s, i) => { %>
           <tr>
             <td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td>
-            <td><% if (!s.choices.length) { %><span class="text-muted">Not saved</span><% } %><% s.choices.forEach(ch => { %><div>Preference <%= ch.rank %>: <%= ch.name %></div><% }) %></td>
+            <% for (let i = 1; i <= config.maxPreferences; i++) { const ch = s.choices.find(x => x.rank === i); %>
+            <td><% if (!ch) { %><span class="text-muted">—</span><% } else { %><strong><%= ch.name %></strong><small><%= ch.id %></small><% } %></td>
+            <% } %>
           </tr>
           <% }) %>
         </tbody>
