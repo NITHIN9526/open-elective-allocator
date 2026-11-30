@@ -42,13 +42,17 @@ function courseDemand(db, member) {
       const byChoice = Array.from({ length: config.maxPreferences }, (_, i) =>
         [...bestRank.values()].filter(rank => rank === i + 1).length);
       const allocated = db.allotments.filter(row => row.courseId === course.id && holdsSeat(row)).length;
-      const choosers = [...chosenBy.values()].sort((a, b) => a.rank - b.rank || a.department.localeCompare(b.department) || a.prn.localeCompare(b.prn));
+      // Grouped department by department (A-Z), then by preference, then PRN.
+      const deptName = code => (db.departments.find(d => d.code === code) || {}).name || code;
+      const choosers = [...chosenBy.values()].sort((a, b) =>
+        deptName(a.department).localeCompare(deptName(b.department)) || a.rank - b.rank || a.prn.localeCompare(b.prn));
       const byDepartment = new Map();
       choosers.forEach(c => byDepartment.set(c.department, (byDepartment.get(c.department) || 0) + 1));
       return {
         id: course.id, name: course.name, capacity: course.capacity, students: bestRank.size,
         byChoice, allocated, available: Math.max(0, course.capacity - allocated),
         choosers, byDepartment: [...byDepartment.entries()].map(([code, count]) => ({ code, count }))
+          .sort((a, b) => deptName(a.code).localeCompare(deptName(b.code)))
       };
     });
   return { courses, totalStudents: everyone.size };
