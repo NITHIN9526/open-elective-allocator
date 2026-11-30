@@ -25,14 +25,20 @@
 
 <div class="card">
   <div class="card-header">
-    <h2>Students (<%= students.length %>)</h2>
+    <h2>Students (<span data-search-count="students-table"><%= students.length %></span>)</h2>
+    <div class="table-filters">
+      <select class="department-filter" aria-label="Show one department" data-department-filter="students-table">
+        <option value="">All departments (<%= students.length %>)</option>
+        <% departments.forEach(d => { const n = students.filter(x => x.department === d.code).length; %><option value="<%= d.code %>"><%= d.name %> (<%= n %>)</option><% }) %>
+      </select>
     <div class="search-box student-search">
       <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
       <input type="search" placeholder="Name, PRN or admission no." aria-label="Search students by name, PRN or admission number" data-search-target="students-table">
     </div>
+    </div>
   </div>
   <div class="card-body flush">
-    <p class="search-empty" data-search-empty="students-table" role="status" hidden>No student matches that name, PRN or admission number.</p>
+    <p class="search-empty" data-search-empty="students-table" role="status" hidden>No student matches that department, name, PRN or admission number.</p>
     <div class="table-wrap">
       <table id="students-table">
         <thead>
@@ -43,7 +49,7 @@
         </thead>
         <tbody>
           <% students.forEach(s => { %>
-          <tr data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
+          <tr data-department="<%= s.department %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
             <td><% if (s.admissionNo) { %><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.admissionNo %></code><% } else { %><span class="text-muted">Not added</span><% } %></td>
             <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
