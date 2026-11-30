@@ -66,32 +66,6 @@
 </div>
 <% }) %>
 
-<% if (ownChoices) { %>
-<div class="card" style="margin-top:20px">
-  <div class="card-header"><h2>Courses chosen by your department's students</h2></div>
-  <div class="card-body flush">
-    <% if (!ownChoices.length) { %>
-      <div class="empty">No students in your department yet.</div>
-    <% } else { %>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Preference <%= i %></th><% } %></tr></thead>
-        <tbody>
-          <% ownChoices.forEach((s, i) => { %>
-          <tr>
-            <td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td>
-            <% for (let i = 1; i <= config.maxPreferences; i++) { const ch = s.choices.find(x => x.rank === i); %>
-            <td><% if (!ch) { %><span class="text-muted">—</span><% } else { %><strong><%= ch.name %></strong><small><%= ch.id %></small><% } %></td>
-            <% } %>
-          </tr>
-          <% }) %>
-        </tbody>
-      </table>
-    </div>
-    <% } %>
-  </div>
-</div>
-<% } %>
 
 <script>
   // Department dropdown: show only that department's students; Sl No is renumbered.

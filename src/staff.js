@@ -58,19 +58,6 @@ function courseDemand(db, member) {
   return { courses, totalStudents: everyone.size };
 }
 
-// Which courses each student of the department chose, in order (HODs with the "preferences" permission).
-function ownStudentChoices(db, member) {
-  const courseName = id => (db.courses.find(course => course.id === id) || {}).name || id || "";
-  return db.students
-    .filter(student => student.department === member.department)
-    .sort((a, b) => a.prn.localeCompare(b.prn))
-    .map(student => ({
-      prn: student.prn, name: student.name,
-      choices: db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
-        .sort((a, b) => a.rank - b.rank).map(p => ({ rank: p.rank, name: courseName(p.courseId), id: p.courseId }))
-    }));
-}
-
 // The allocation page: the department's active students and the courses they may take.
 // CGPA and preferences are included only if those permissions are also given.
 function allocationPage(db, member) {
@@ -305,9 +292,7 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
 
   app.get("/staff/courses", requireStaff, requireHodPermission("demand"), (req, res) => {
     const member = req.staffMember;
-    const db = readDb(req);
-    const ownChoices = member.permissions.preferences ? ownStudentChoices(db, member) : null;
-    res.render("staff-courses", { title: "Course selections", member, ownChoices, ...courseDemand(db, member) });
+    res.render("staff-courses", { title: "Course selections", member, ...courseDemand(readDb(req), member) });
   });
 
   app.get("/staff/allocation", requireStaff, requireHodPermission("allocate"), (req, res) => {
