@@ -154,7 +154,7 @@
           <thead>
             <tr>
               <th scope="col">Course</th>
-              <th scope="col"><%= view.key === 'all' ? 'Students' : 'Choice ' + view.key %></th>
+              <th scope="col"><%= 'Preference ' + view.key %></th>
               <% demand.departments.forEach(d => { %><th scope="col" title="<%= d.name %>"><%= d.code %></th><% }) %>
             </tr>
           </thead>

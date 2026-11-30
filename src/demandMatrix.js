@@ -1,7 +1,7 @@
 // Admin "Course Demand": for each course, how many students of each department chose it.
 const config = require("./config");
 
-// Returns one table for all choices together, then one for each preference number.
+// Returns one table for each preference number (Preference 1 is the default view).
 function demandMatrix(db) {
   const departmentOf = new Map(db.students.map(student => [student.prn, student.department]));
   const codes = [...new Set([...db.departments.map(dept => dept.code), ...departmentOf.values()])].filter(Boolean);
@@ -10,10 +10,10 @@ function demandMatrix(db) {
   const courses = [...db.courses].sort((a, b) =>
     position(a.offeredBy) - position(b.offeredBy) || a.name.localeCompare(b.name));
   const ranks = Array.from({ length: config.maxPreferences }, (_, i) => i + 1);
-  const views = [null, ...ranks].map(rank => {
+  const views = ranks.map(rank => {
     const chosen = new Map(courses.map(course => [course.id, new Set()]));
     db.preferences.forEach(p => {
-      const wanted = rank ? p.rank === rank : p.rank <= config.maxPreferences;
+      const wanted = p.rank === rank;
       if (wanted && departmentOf.has(p.prn)) chosen.get(p.courseId)?.add(p.prn);
     });
     const rows = courses.map(course => {
@@ -24,8 +24,8 @@ function demandMatrix(db) {
       };
     });
     return {
-      key: rank ? String(rank) : "all",
-      label: rank ? "Choice " + rank + " only" : "All choices",
+      key: String(rank),
+      label: "Preference " + rank,
       rows,
       totals: codes.map((_, i) => rows.reduce((sum, row) => sum + row.counts[i], 0)),
       total: rows.reduce((sum, row) => sum + row.total, 0)
