@@ -96,6 +96,9 @@ document.addEventListener('DOMContentLoaded', () => {
           (!code || row.dataset.department === code);
         row.style.display = match ? '' : 'none';
         if (match) shown++;
+        // Serial numbers always run 1, 2, 3 down the rows on screen
+        const serial = row.querySelector('[data-serial]');
+        if (match && serial) serial.textContent = shown;
       });
       if (emptyMessage) emptyMessage.hidden = (!q && !code) || shown > 0;
       if (count) count.textContent = shown;

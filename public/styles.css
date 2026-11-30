@@ -1326,8 +1326,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .table-filters { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
 .department-filter { min-height:42px; max-width:100%; padding:8px 12px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; color:#39463e; font:inherit; font-size:13px; }
 .department-filter:focus-visible { outline:2px solid #27ac1f; outline-offset:1px; }
-.preference-table th, .preference-table td { padding-left:12px; padding-right:12px; }
+.preference-table th, .preference-table td { padding-left:10px; padding-right:10px; }
 .preference-table td { vertical-align:top; }
+.preference-table .serial { width:1%; white-space:nowrap; }
 .preference-table td small { display:block; }
 .preference-table td strong + small + .badge { margin-top:6px; }
 .change-cell { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
