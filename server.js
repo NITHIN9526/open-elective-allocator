@@ -325,8 +325,7 @@ app.get("/student/profile", requireStudent, (req, res) => {
     formData: student.profileCompleted ? {
       mobile: student.mobile || "",
       email: student.email || "",
-      cgpa: student.cgpa ?? "",
-      academicYear: student.academicYear || ""
+      cgpa: student.cgpa ?? ""
     } : {},
     error: null
   });
@@ -347,9 +346,8 @@ app.post("/student/profile", requireStudent, loginLimiter, async (req, res) => {
   const mobile = String(req.body.mobile || "").replace(/[\s-]/g, "");
   const email = String(req.body.email || "").trim().toLowerCase();
   const cgpaInput = String(req.body.cgpa || "").trim();
-  const academicYear = String(req.body.academicYear || "").trim();
   const cgpa = Number(cgpaInput);
-  const formData = { mobile, email, cgpa: cgpaInput, academicYear };
+  const formData = { mobile, email, cgpa: cgpaInput };
 
   let error = null;
   if (!/^(?:\+91)?[6-9]\d{9}$/.test(mobile)) {
@@ -359,9 +357,6 @@ app.post("/student/profile", requireStudent, loginLimiter, async (req, res) => {
   } else if (cgpaInput === "" || !Number.isFinite(cgpa) || cgpa < 0 || cgpa > 10 ||
       !/^\d{1,2}(\.\d{1,2})?$/.test(cgpaInput)) {
     error = "Enter a valid CGPA between 0 and 10, with up to two decimal places.";
-  } else if (!/^\d{4}-\d{2}$/.test(academicYear) ||
-      Number(academicYear.slice(5)) !== (Number(academicYear.slice(0, 4)) + 1) % 100) {
-    error = "Enter the academic year in YYYY-YY format, for example 2026-27.";
   }
 
   if (error) {
@@ -371,7 +366,7 @@ app.post("/student/profile", requireStudent, loginLimiter, async (req, res) => {
   }
 
   Object.assign(student, {
-    mobile, email, cgpa, semester: config.semester, academicYear,
+    mobile, email, cgpa, semester: config.semester,
     profileCompleted: true,
     profileUpdatedAt: new Date().toISOString()
   });
@@ -511,7 +506,8 @@ app.post("/admin/students", requireAdmin, loginLimiter, async (req, res) => {
   const prn = String(req.body.prn || "").trim().toUpperCase();
   const name = String(req.body.name || "").trim();
   const department = String(req.body.department || "").trim().toUpperCase();
-  if (!/^[A-Z0-9][A-Z0-9/-]{2,39}$/.test(prn) || !name || name.length > 150 ||
+  const admissionNo = String(req.body.admissionNo || "").trim();
+  if (!/^[A-Z0-9][A-Z0-9/-]{2,39}$/.test(prn) || !name || name.length > 150 || admissionNo.length > 40 ||
       !db.departments.some(item => item.code === department)) {
     flash(req, "error", "Enter a valid PRN, student name and department.");
     return res.redirect("/admin/students");
@@ -522,7 +518,7 @@ app.post("/admin/students", requireAdmin, loginLimiter, async (req, res) => {
   }
   const passwordHash = await bcrypt.hash(config.defaultStudentPassword, 12);
   db.students.push({
-    prn, name, department, rollNo: "", admissionNo: "", mobile: "", email: "",
+    prn, name, department, rollNo: "", admissionNo, mobile: "", email: "",
     cgpa: null, semester: db.meta.semester, passwordHash, accountStatus: "ACTIVE",
     profileCompleted: false, createdAt: new Date().toISOString()
   });
@@ -569,20 +565,20 @@ app.post("/admin/students/:prn/edit", requireAdmin, loginLimiter, async (req, re
   const mobile = String(req.body.mobile || "").replace(/[\s-]/g, "");
   const email = String(req.body.email || "").trim().toLowerCase();
   const cgpaInput = String(req.body.cgpa || "").trim();
-  const academicYear = String(req.body.academicYear || "").trim();
   const name = String(req.body.name || "").trim();
   const department = String(req.body.department || "").trim().toUpperCase();
+  const admissionNo = String(req.body.admissionNo ?? student.admissionNo ?? "").trim();
   const cgpa = Number(cgpaInput);
   let error = null;
   if (!name || name.length > 120) error = "Enter a valid student name.";
   else if (!db.departments.some(d => d.code === department)) error = "Select a valid department.";
+  else if (admissionNo.length > 40) error = "Admission number must be 40 characters or fewer.";
   else if (!/^(?:\+91)?[6-9]\d{9}$/.test(mobile)) error = "Enter a valid Indian mobile number.";
   else if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) error = "Enter a valid email address.";
   else if (!Number.isFinite(cgpa) || cgpa < 0 || cgpa > 10) error = "CGPA must be between 0 and 10.";
-  else if (!/^\d{4}-\d{2}$/.test(academicYear) || Number(academicYear.slice(5)) !== (Number(academicYear.slice(0,4))+1)%100) error = "Use academic year format YYYY-YY.";
-  if (error) return res.status(400).render("admin-student-edit", { title: "Edit Student", student: { ...student, name, department, mobile, email, cgpa: cgpaInput, academicYear }, departments: db.departments, error });
+  if (error) return res.status(400).render("admin-student-edit", { title: "Edit Student", student: { ...student, name, department, admissionNo, mobile, email, cgpa: cgpaInput }, departments: db.departments, error });
   Object.assign(student, {
-    name, department, mobile, email, cgpa, semester: config.semester, academicYear,
+    name, department, admissionNo, mobile, email, cgpa, semester: config.semester,
     profileCompleted: true,
     profileUpdatedAt: new Date().toISOString()
   });

@@ -44,17 +44,40 @@ document.addEventListener('DOMContentLoaded', () => {
     counters.forEach(el => observer.observe(el));
   }
 
+  /* --- On phones each table row is shown as a card, so cells need their column name --- */
+  document.querySelectorAll('.table-wrap table').forEach(table => {
+    const labels = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+    if (!labels.length) return;
+    table.querySelectorAll('tbody tr').forEach(row => {
+      Array.from(row.cells).forEach((cell, index) => {
+        cell.dataset.label = labels[index] || '';
+        const longText = cell.textContent.replace(/\s+/g, ' ').trim().length > 18;
+        if (longText || cell.querySelector('form, select, .btn')) cell.dataset.wide = '';
+      });
+    });
+    table.classList.add('stacked');
+  });
+
   /* --- Table search / filter --- */
   document.querySelectorAll('[data-search-target]').forEach(input => {
     const tableId = input.dataset.searchTarget;
     const table = document.getElementById(tableId);
     if (!table) return;
-    input.addEventListener('input', () => {
-      const q = input.value.toLowerCase().trim();
+    const emptyMessage = document.querySelector(`[data-search-empty="${tableId}"]`);
+    const tidy = text => text.toLowerCase().replace(/\s+/g, ' ').trim();
+    const filterRows = () => {
+      const q = tidy(input.value);
+      let shown = 0;
       table.querySelectorAll('tbody tr').forEach(row => {
-        row.style.display = !q || row.textContent.toLowerCase().includes(q) ? '' : 'none';
+        // Rows with data-search are matched on those details only, not on button or status text
+        const match = !q || tidy(row.dataset.search ?? row.textContent).includes(q);
+        row.style.display = match ? '' : 'none';
+        if (match) shown++;
       });
-    });
+      if (emptyMessage) emptyMessage.hidden = !q || shown > 0;
+    };
+    input.addEventListener('input', filterRows);
+    filterRows();
   });
 
   /* --- A course picked in one preference box cannot be picked in another --- */

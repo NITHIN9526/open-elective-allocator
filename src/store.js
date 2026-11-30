@@ -46,7 +46,6 @@ function freshDb() {
     meta: {
       collegeName: "Government Polytechnic College, Palakkad",
       semester: 6,
-      academicYear: "2026-27",
       preferencesOpen: false,
       allocationStatus: "NOT_STARTED"
     },

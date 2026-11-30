@@ -6,10 +6,6 @@
     <h1>Student Management</h1>
     <p class="text-muted">Add your students here. They can sign in as soon as their PRN is added.</p>
   </div>
-  <div class="search-box">
-    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
-    <input type="text" placeholder="Search students..." data-search-target="students-table">
-  </div>
 </div>
 
 <div class="card" style="margin-bottom:20px;">
@@ -19,6 +15,7 @@
     <form method="post" action="/admin/students" class="form-grid">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-group"><label class="form-label" for="new-student-prn">PRN</label><input class="form-control" id="new-student-prn" name="prn" maxlength="40" required placeholder="Enter PRN"></div>
+      <div class="form-group"><label class="form-label" for="new-student-admission">Admission number <span class="text-muted">(optional)</span></label><input class="form-control" id="new-student-admission" name="admissionNo" maxlength="40" placeholder="Enter admission number"></div>
       <div class="form-group"><label class="form-label" for="new-student-name">Student name</label><input class="form-control" id="new-student-name" name="name" maxlength="150" required placeholder="Enter full name"></div>
       <div class="form-group"><label class="form-label" for="new-student-department">Department</label><select class="form-control" id="new-student-department" name="department" required><option value="">Select department</option><% departments.forEach(d => { %><option value="<%= d.code %>"><%= d.name %></option><% }) %></select></div>
       <div><button class="btn btn-primary" type="submit">Add Student</button></div>
@@ -27,19 +24,28 @@
 </div>
 
 <div class="card">
+  <div class="card-header">
+    <h2>Students (<%= students.length %>)</h2>
+    <div class="search-box student-search">
+      <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+      <input type="search" placeholder="Name, PRN or admission no." aria-label="Search students by name, PRN or admission number" data-search-target="students-table">
+    </div>
+  </div>
   <div class="card-body flush">
+    <p class="search-empty" data-search-empty="students-table" role="status" hidden>No student matches that name, PRN or admission number.</p>
     <div class="table-wrap">
       <table id="students-table">
         <thead>
           <tr>
-            <th>PRN</th><th>Name</th><th>Department</th><th>CGPA</th>
+            <th>PRN</th><th>Admission No.</th><th>Name</th><th>Department</th><th>CGPA</th>
             <th>Account Status</th><th>Profile Status</th><th>Action</th>
           </tr>
         </thead>
         <tbody>
           <% students.forEach(s => { %>
-          <tr>
+          <tr data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
+            <td><% if (s.admissionNo) { %><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.admissionNo %></code><% } else { %><span class="text-muted">Not added</span><% } %></td>
             <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
             <td><%= departmentName(s.department) %></td>
             <td><%= Number(s.cgpa).toFixed(2) %></td>
@@ -49,7 +55,7 @@
                 <%= s.profileCompleted === true ? 'Completed' : 'Not yet submitted' %>
               </span>
             </td>
-            <td><a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(s.prn) %>/edit">Edit</a> <a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(s.prn) %>/edit#password">Password</a></td>
+            <td><div class="row-actions"><a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(s.prn) %>/edit">Edit</a> <a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(s.prn) %>/edit#password">Password</a></div></td>
           </tr>
           <% }) %>
         </tbody>

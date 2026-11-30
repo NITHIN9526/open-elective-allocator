@@ -101,7 +101,6 @@ function studentExportRows(db) {
       Department: (db.departments.find(d => d.code === student.department) || {}).name || student.department,
       Mobile: student.mobile || "", Email: student.email || "",
       CGPA: student.cgpa ?? "", Semester: student.semester ?? db.meta.semester,
-      Academic_Year: student.academicYear || db.meta.academicYear,
       Account_Status: student.accountStatus,
       Profile_Status: student.profileCompleted ? "COMPLETED" : "INCOMPLETE",
       Choice_1: choice(1), Choice_2: choice(2), Choice_3: choice(3),
