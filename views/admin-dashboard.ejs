@@ -13,21 +13,13 @@
 </div>
 
 <!-- KPI Stat Cards -->
-<div class="stats-row">
+<div class="stats-row three">
   <div class="stat-card blue">
     <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"></use></svg></div>
     <div class="stat-info">
       <span class="stat-value" data-count="<%= stats.totalStudents %>"><%= stats.totalStudents %></span>
       <span class="stat-label">Total Students</span>
       <span class="stat-sub">Added by administrators</span>
-    </div>
-  </div>
-  <div class="stat-card green">
-    <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#check-circle"></use></svg></div>
-    <div class="stat-info">
-      <span class="stat-value" data-count="<%= stats.active %>"><%= stats.active %></span>
-      <span class="stat-label">Active Accounts</span>
-      <span class="stat-sub"><%= stats.studentsWithPrefs %> submitted prefs</span>
     </div>
   </div>
   <div class="stat-card purple">
