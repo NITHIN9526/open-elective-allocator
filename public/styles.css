@@ -395,11 +395,6 @@ td small { display: block; color: var(--gray-400); font-size: 11px; margin-top: 
 .control-value { font-weight: 700; font-size: 12px; }
 
 /* --- Preference Cards --- */
-.pref-card { margin-bottom: 14px; }
-.pref-card-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; }
-.pref-card-top strong { font-size: 14px; color: var(--gray-800); }
-.pref-card-top small { display: block; font-size: 12px; color: var(--gray-500); margin-top: 2px; }
-.pref-list { margin: 0; padding-left: 20px; color: var(--gray-600); font-size: 13px; line-height: 2; }
 
 /* --- Result Panel --- */
 .result-panel { text-align: center; padding: 48px 24px; }
@@ -1025,10 +1020,7 @@ tr:hover td { background:#f8faf7; }
 .student-search:focus-within { border-color:#27ac1f; }
 .search-box.student-search input:focus, .search-box.student-search input:focus-visible { outline:none; box-shadow:none; }
 .row-actions { display:flex; gap:6px; }
-.heading-row > .student-search { margin-bottom:16px; }
 .card-body > .alert:last-child { margin-bottom:0; }
-.pref-card-top { gap:10px; flex-wrap:wrap; }
-.pref-badges { display:flex; gap:6px; flex-wrap:wrap; }
 .result-panel.compact { padding:24px 18px; }
 .result-panel.compact .result-course-name { margin:0 0 6px; font-size:24px; overflow-wrap:anywhere; }
 .card-body > p.text-muted + form { margin-top:14px; }
@@ -1252,7 +1244,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .heading-row .page-heading { margin-bottom:0; }
   .heading-row > .search-box, .heading-row > .search-box input { width:100%; max-width:none; }
   .heading-row > .btn { width:100%; justify-content:center; }
-  .heading-row > .student-search { margin-bottom:0; }
   .student-search { width:100%; min-height:44px; }
   .student-search input { min-height:30px; font-size:16px; }
 }
@@ -1328,3 +1319,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .course-demand { margin-top:20px; }
 @media (max-width:700px) { .dashboard-aside form .btn.btn-full, .dashboard-aside .btn.btn-full { width:100%; justify-content:center; } }
 .chart-table summary { cursor:pointer; min-height:44px; padding:12px 0; font-size:13px; font-weight:700; color:#208e1a; }
+
+/* ------------------------------------------------------
+   Admin preferences table
+   ------------------------------------------------------ */
+.table-filters { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+.department-filter { min-height:42px; max-width:100%; padding:8px 12px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; color:#39463e; font:inherit; font-size:13px; }
+.department-filter:focus-visible { outline:2px solid #27ac1f; outline-offset:1px; }
+.preference-table th, .preference-table td { padding-left:12px; padding-right:12px; }
+.preference-table td { vertical-align:top; }
+.preference-table td small { display:block; }
+.preference-table td strong + small + .badge { margin-top:6px; }
+.change-cell { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+.change-cell .btn { white-space:nowrap; }
+@media (max-width:700px) {
+  .table-filters { width:100%; }
+  .department-filter { width:100%; min-height:44px; font-size:16px; }
+}

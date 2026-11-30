@@ -1,17 +1,9 @@
 <%- include("partials/header", { title }) %>
 
-<div class="heading-row">
-  <div class="page-heading">
-    <span class="eyebrow">ADMINISTRATION</span>
-    <h1>Student Preferences</h1>
-    <p class="text-muted">Choices lock when a student saves them. Use "Enable change" if a student needs to choose again.</p>
-  </div>
-  <% if (rows.length) { %>
-  <div class="search-box student-search">
-    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
-    <input type="search" placeholder="Name, PRN or admission no." aria-label="Search preferences by name, PRN or admission number" data-search-target="preference-list">
-  </div>
-  <% } %>
+<div class="page-heading">
+  <span class="eyebrow">ADMINISTRATION</span>
+  <h1>Student Preferences</h1>
+  <p class="text-muted">Choices lock when a student saves them. Use "Enable change" if a student needs to choose again.</p>
 </div>
 
 <% if (!preferencesOpen && rows.some(row => row.student.preferencesUnlocked)) { %>
@@ -21,35 +13,61 @@
 <% if (!rows.length) { %>
   <div class="card"><div class="empty">No choices yet. They will appear as students save their preferences.</div></div>
 <% } else { %>
-  <p class="search-empty" data-search-empty="preference-list" role="status" hidden>No student matches that name, PRN or admission number.</p>
-  <div id="preference-list">
-  <% rows.forEach(row => { const unlocked = row.student.preferencesUnlocked === true; %>
-  <div class="card pref-card" data-search="<%= [row.student.name, row.student.prn, row.student.admissionNo].filter(Boolean).join(' | ') %>">
-    <div class="card-body">
-      <div class="pref-card-top">
-        <div>
-          <strong><%= row.student.name %></strong>
-          <small><%= row.student.prn %> · <%= departmentName(row.student.department) %> · CGPA <%= Number(row.student.cgpa).toFixed(2) %></small>
-        </div>
-        <div class="pref-badges">
-          <span class="badge <%= row.student.accountStatus === 'ACTIVE' ? 'badge-success' : 'badge-warning' %>"><%= readable(row.student.accountStatus) %></span>
-          <span class="badge <%= unlocked ? 'badge-warning' : 'badge-gray' %>"><%= unlocked ? 'Change enabled' : 'Locked' %></span>
-        </div>
+<div class="card">
+  <div class="card-header">
+    <h2>Students (<span data-search-count="preference-table"><%= rows.length %></span>)</h2>
+    <div class="table-filters">
+      <select class="department-filter" aria-label="Show one department" data-department-filter="preference-table">
+        <option value="">All departments</option>
+        <% departments.forEach(d => { %><option value="<%= d.code %>"><%= d.name %> (<%= d.count %>)</option><% }) %>
+      </select>
+      <div class="search-box student-search">
+        <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+        <input type="search" placeholder="Name, PRN or admission no." aria-label="Search preferences by name, PRN or admission number" data-search-target="preference-table">
       </div>
-      <ol class="pref-list">
-        <% row.preferences.forEach(p => { %>
-        <li><%= p.course ? p.course.name : p.courseId %> <span class="text-xs text-muted">(<%= p.courseId %>)</span></li>
-        <% }) %>
-      </ol>
-      <form method="post" action="/admin/preferences/<%= encodeURIComponent(row.student.prn) %>/access" class="mt-sm">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <input type="hidden" name="action" value="<%= unlocked ? 'lock' : 'enable' %>">
-        <button class="btn btn-secondary btn-sm" type="submit"><%= unlocked ? 'Lock again' : 'Enable change' %></button>
-      </form>
     </div>
   </div>
-  <% }) %>
+  <div class="card-body flush">
+    <p class="search-empty" data-search-empty="preference-table" role="status" hidden>No students match this search or department.</p>
+    <div class="table-wrap">
+      <table id="preference-table" class="preference-table">
+        <thead>
+          <tr><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Choice <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
+        </thead>
+        <tbody>
+          <% rows.forEach(row => { const s = row.student; const unlocked = s.preferencesUnlocked === true; const result = row.allotment; %>
+          <tr data-department="<%= s.department %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
+            <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
+            <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
+            <td><%= departmentName(s.department) %></td>
+            <% row.choices.forEach(choice => { %>
+            <td><% if (choice) { %><%= choice.course ? choice.course.name : choice.courseId %><small><%= choice.courseId %></small><% } else { %><span class="text-muted">—</span><% } %></td>
+            <% }) %>
+            <td>
+              <% if (!result) { %>
+                <span class="text-muted">Not allocated yet</span>
+              <% } else { %>
+                <% if (result.courseId) { %><strong><%= row.allottedCourse ? row.allottedCourse.name : result.courseId %></strong><small><%= result.courseId %></small><% } %>
+                <span class="badge <%= result.status === 'APPROVED' ? 'badge-success' : result.status === 'PROPOSED' ? 'badge-warning' : result.status === 'REJECTED' ? 'badge-danger' : 'badge-gray' %>"><%= readable(result.status) %></span>
+              <% } %>
+            </td>
+            <td>
+              <div class="change-cell">
+                <span class="badge <%= unlocked ? 'badge-warning' : 'badge-gray' %>"><%= unlocked ? 'Change enabled' : 'Locked' %></span>
+                <form method="post" action="/admin/preferences/<%= encodeURIComponent(s.prn) %>/access">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="action" value="<%= unlocked ? 'lock' : 'enable' %>">
+                  <button class="btn btn-secondary btn-sm" type="submit"><%= unlocked ? 'Lock again' : 'Enable change' %></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
   </div>
+</div>
 <% } %>
 
 <%- include("partials/footer") %>

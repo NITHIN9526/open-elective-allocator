@@ -780,11 +780,23 @@ app.post("/admin/courses/:id/capacity", requireAdmin, (req, res) => {
 
 app.get("/admin/preferences", requireAdmin, (req, res) => {
   const db = readDb(req);
-  const rows = db.students.map(s => ({
-    student: s,
-    preferences: db.preferences.filter(p => p.prn === s.prn).sort((a,b) => a.rank-b.rank).map(p => ({ ...p, course: db.courses.find(c => c.id === p.courseId) }))
-  })).filter(x => x.preferences.length);
-  res.render("admin-preferences", { title: "Student preferences", rows, preferencesOpen: db.meta.preferencesOpen });
+  const findCourse = id => db.courses.find(c => c.id === id) || null;
+  const departmentTitle = code => db.departments.find(d => d.code === code)?.name || code || "";
+  const rows = db.students.map(s => {
+    const preferences = db.preferences.filter(p => p.prn === s.prn).sort((a,b) => a.rank-b.rank).map(p => ({ ...p, course: findCourse(p.courseId) }));
+    const allotment = db.allotments.find(a => a.prn === s.prn) || null;
+    return {
+      student: s, preferences,
+      choices: Array.from({ length: config.maxPreferences }, (_, i) => preferences.find(p => p.rank === i + 1) || null),
+      allotment, allottedCourse: allotment && allotment.courseId ? findCourse(allotment.courseId) : null
+    };
+  }).filter(x => x.preferences.length)
+    // Department by department, then by student name.
+    .sort((a, b) => departmentTitle(a.student.department).localeCompare(departmentTitle(b.student.department)) ||
+      String(a.student.name).localeCompare(String(b.student.name)) || String(a.student.prn).localeCompare(String(b.student.prn)));
+  const departments = [...db.departments].sort((a, b) => a.name.localeCompare(b.name))
+    .map(d => ({ code: d.code, name: d.name, count: rows.filter(row => row.student.department === d.code).length }));
+  res.render("admin-preferences", { title: "Student preferences", rows, departments, preferencesOpen: db.meta.preferencesOpen });
 });
 
 // Let one student change saved preferences, or lock them again.

@@ -78,18 +78,33 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!table) return;
     const emptyMessage = document.querySelector(`[data-search-empty="${tableId}"]`);
     const tidy = text => text.toLowerCase().replace(/\s+/g, ' ').trim();
+    const department = document.querySelector(`[data-department-filter="${tableId}"]`);
+    const count = document.querySelector(`[data-search-count="${tableId}"]`);
+    // The chosen department is remembered, so it stays selected after a button reloads the page
+    const memory = `department:${tableId}`;
+    if (department) {
+      try { department.value = sessionStorage.getItem(memory) || ''; } catch (error) { /* storage unavailable */ }
+      if (department.selectedIndex < 0) department.value = '';
+    }
     const filterRows = () => {
       const q = tidy(input.value);
+      const code = department ? department.value : '';
       let shown = 0;
-      table.querySelectorAll('tbody tr, .pref-card').forEach(row => {
+      table.querySelectorAll('tbody tr').forEach(row => {
         // Rows with data-search are matched on those details only, not on button or status text
-        const match = !q || tidy(row.dataset.search ?? row.textContent).includes(q);
+        const match = (!q || tidy(row.dataset.search ?? row.textContent).includes(q)) &&
+          (!code || row.dataset.department === code);
         row.style.display = match ? '' : 'none';
         if (match) shown++;
       });
-      if (emptyMessage) emptyMessage.hidden = !q || shown > 0;
+      if (emptyMessage) emptyMessage.hidden = (!q && !code) || shown > 0;
+      if (count) count.textContent = shown;
     };
     input.addEventListener('input', filterRows);
+    if (department) department.addEventListener('change', () => {
+      try { sessionStorage.setItem(memory, department.value); } catch (error) { /* storage unavailable */ }
+      filterRows();
+    });
     filterRows();
   });
 
