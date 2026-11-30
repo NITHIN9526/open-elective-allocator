@@ -1,0 +1,254 @@
+diff --git a/src/config.js b/src/config.js
+index 199ad1e..5a6130f 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -4,5 +4,5 @@ module.exports = {
+   maxPreferences: 3,
+   defaultStudentPassword: "12345",
+   defaultCourseCapacity: 65,
+-  sessionMaxAgeMs: 30 * 60 * 1000
++  sessionMaxAgeMs: 30 * 24 * 60 * 60 * 1000 // no short auto-logout; users stay signed in until they sign out
+ };
+diff --git a/src/staff.js b/src/staff.js
+index c85f56f..8b8c368 100644
+--- a/src/staff.js
++++ b/src/staff.js
+@@ -11,11 +11,11 @@ const { allocateManually, seatsTaken, holdsSeat } = require("./manualAllocation"
+ 
+ const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
+ const PERMISSIONS = [
+-  { key: "details", label: "Student details", hint: "CGPA, mobile, email and profile status" },
++  { key: "details", label: "Student details", hint: "CGPA and profile status (tutors also see mobile and email)" },
+   { key: "preferences", label: "Course preferences", hint: "Each student's chosen courses in order" },
+-  { key: "allotments", label: "Allotment results", hint: "Allotted course and its status" },
++  { key: "allotments", label: "Allotment results", hint: "The course allotted to each student" },
+   { key: "download", label: "Excel/CSV download", hint: "Download the data allowed above" },
+-  { key: "demand", label: "Course selection counts", hint: "How many students chose each course this department offers", hodOnly: true },
++  { key: "demand", label: "Course selection counts", hint: "How many students chose each course this department offers, and who they are", hodOnly: true },
+   { key: "allocate", label: "Allocate courses", hint: "See and change the allocated course of this department's students", hodOnly: true }
+ ];
+ 
+@@ -31,23 +31,42 @@ function courseDemand(db, member) {
+     .sort((a, b) => a.name.localeCompare(b.name))
+     .map(course => {
+       const bestRank = new Map();
++      const chosenBy = new Map();
+       db.preferences.forEach(p => {
+         const student = students.get(p.prn);
+         if (p.courseId !== course.id || p.rank > config.maxPreferences || !student || student.department === course.offeredBy) return;
+         bestRank.set(p.prn, Math.min(p.rank, bestRank.get(p.prn) ?? p.rank));
++        chosenBy.set(p.prn, { prn: student.prn, name: student.name, department: student.department, rank: bestRank.get(p.prn) });
+         everyone.add(p.prn);
+       });
+       const byChoice = Array.from({ length: config.maxPreferences }, (_, i) =>
+         [...bestRank.values()].filter(rank => rank === i + 1).length);
+       const allocated = db.allotments.filter(row => row.courseId === course.id && holdsSeat(row)).length;
++      const choosers = [...chosenBy.values()].sort((a, b) => a.rank - b.rank || a.department.localeCompare(b.department) || a.prn.localeCompare(b.prn));
++      const byDepartment = new Map();
++      choosers.forEach(c => byDepartment.set(c.department, (byDepartment.get(c.department) || 0) + 1));
+       return {
+         id: course.id, name: course.name, capacity: course.capacity, students: bestRank.size,
+-        byChoice, allocated, available: Math.max(0, course.capacity - allocated)
++        byChoice, allocated, available: Math.max(0, course.capacity - allocated),
++        choosers, byDepartment: [...byDepartment.entries()].map(([code, count]) => ({ code, count }))
+       };
+     });
+   return { courses, totalStudents: everyone.size };
+ }
+ 
++// Which courses each student of the department chose, in order (HODs with the "preferences" permission).
++function ownStudentChoices(db, member) {
++  const courseName = id => (db.courses.find(course => course.id === id) || {}).name || id || "";
++  return db.students
++    .filter(student => student.department === member.department)
++    .sort((a, b) => a.prn.localeCompare(b.prn))
++    .map(student => ({
++      prn: student.prn, name: student.name,
++      choices: db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
++        .sort((a, b) => a.rank - b.rank).map(p => ({ rank: p.rank, name: courseName(p.courseId) }))
++    }));
++}
++
+ // The allocation page: the department's active students and the courses they may take.
+ // CGPA and preferences are included only if those permissions are also given.
+ function allocationPage(db, member) {
+@@ -86,25 +105,28 @@ function staffTable(db, member) {
+   if (!allowed.details && !allowed.preferences && !allowed.allotments) return { columns: [], rows: [] };
+   const courseName = id => (db.courses.find(course => course.id === id) || {}).name || id || "";
+   const columns = ["PRN", "Name"];
+-  if (allowed.details) columns.push("CGPA", "Mobile", "Email", "Profile status");
++  const showContact = member.role !== "HOD"; // HODs don't see students' phone numbers or emails
++  if (allowed.details) columns.push("CGPA", ...(showContact ? ["Mobile", "Email"] : []), "Profile status");
+   if (allowed.preferences) columns.push("Course preferences");
+-  if (allowed.allotments) columns.push("Allotted course", "Allotment status");
++  if (allowed.allotments) columns.push("Allotted course");
+   const rows = db.students
+     .filter(student => student.department === member.department)
+     .sort((a, b) => a.prn.localeCompare(b.prn))
+     .map(student => {
+       const row = [student.prn, student.name];
+       if (allowed.details) {
+-        row.push(student.cgpa ?? "", student.mobile || "", student.email || "",
++        row.push(student.cgpa ?? "", ...(showContact ? [student.mobile || "", student.email || ""] : []),
+           student.profileCompleted ? "Completed" : "Incomplete");
+       }
+       if (allowed.preferences) {
+-        row.push(db.preferences.filter(p => p.prn === student.prn).sort((a, b) => a.rank - b.rank)
+-          .map(p => p.rank + ". " + courseName(p.courseId)).join("; "));
++        // A list: shown one per line ("Preference 1: ...") on the page and in downloads.
++        row.push(db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
++          .sort((a, b) => a.rank - b.rank)
++          .map(p => "Preference " + p.rank + ": " + courseName(p.courseId)));
+       }
+       if (allowed.allotments) {
+         const allotment = db.allotments.find(a => a.prn === student.prn);
+-        row.push(allotment ? courseName(allotment.courseId) : "", allotment ? allotment.status : "NOT_ALLOCATED");
++        row.push(allotment ? courseName(allotment.courseId) : "");
+       }
+       return row;
+     });
+@@ -278,7 +300,9 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
+ 
+   app.get("/staff/courses", requireStaff, requireHodPermission("demand"), (req, res) => {
+     const member = req.staffMember;
+-    res.render("staff-courses", { title: "Course selections", member, ...courseDemand(readDb(req), member) });
++    const db = readDb(req);
++    const ownChoices = member.permissions.preferences ? ownStudentChoices(db, member) : null;
++    res.render("staff-courses", { title: "Course selections", member, ownChoices, ...courseDemand(db, member) });
+   });
+ 
+   app.get("/staff/allocation", requireStaff, requireHodPermission("allocate"), (req, res) => {
+@@ -323,13 +347,14 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
+     audit(db, member.username, "STAFF_EXPORT", member.department + " (" + format + ")");
+     writeDb(db);
+     res.setHeader("Content-Disposition", 'attachment; filename="' + fileName + '"');
++    const flat = row => row.map(value => Array.isArray(value) ? value.join("\n") : value);
+     if (format === "csv") {
+       const quote = value => '"' + safeCell(value).replace(/"/g, '""') + '"';
+       res.type("text/csv; charset=utf-8");
+-      return res.send("﻿" + [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n"));
++      return res.send("﻿" + [columns, ...rows.map(flat)].map(row => row.map(quote).join(",")).join("\r\n"));
+     }
+     const workbook = XLSX.utils.book_new();
+-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns, ...rows]), "Students");
++    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns, ...rows.map(flat)]), "Students");
+     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+     res.send(XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }));
+   });
+diff --git a/views/admin-profile-requests.ejs b/views/admin-profile-requests.ejs
+index 47e9a16..1418484 100644
+--- a/views/admin-profile-requests.ejs
++++ b/views/admin-profile-requests.ejs
+@@ -5,6 +5,6 @@
+ <% if (!pending.length) { %><div class="empty">You're all caught up. No requests are waiting.</div><% } %>
+ <% pending.forEach(r => { %><div class="approval-item" style="align-items:flex-start;gap:16px;padding:18px 0;border-bottom:1px solid var(--gray-200)"><div class="approval-info" style="flex:1"><strong><%= r.studentName %> · <%= r.prn %></strong><small>Requested <%= friendlyDate(r.requestedAt) %></small><p style="margin-top:10px;white-space:pre-wrap"><%= r.details %></p></div><div class="approval-actions"><a class="btn btn-secondary btn-sm" href="/admin/students/<%= encodeURIComponent(r.prn) %>/edit">Open record</a><form method="post" action="/admin/profile-requests/<%= r.id %>/approve"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-success btn-sm">Approve</button></form><form method="post" action="/admin/profile-requests/<%= r.id %>/reject"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-danger btn-sm">Reject</button></form></div></div><% }) %>
+ <% const reviewed = requests.filter(r => r.status !== "PENDING"); %>
+-<% if (reviewed.length) { %><h2 style="margin-top:24px">Reviewed requests</h2><% reviewed.forEach(r => { %><div class="activity-item"><strong><%= r.studentName %> · <%= r.prn %></strong> <span class="badge <%= r.status === 'APPROVED' ? 'badge-success' : 'badge-danger' %>"><%= readable(r.status) %></span><div><%= r.details %></div><small><%= r.reviewedBy %> · <%= friendlyDate(r.reviewedAt) %></small></div><% }) %><% } %>
++<% if (reviewed.length) { %><h2 style="margin-top:24px">Reviewed requests</h2><% reviewed.forEach(r => { %><div class="activity-item"><strong><%= r.studentName %> · <%= r.prn %></strong> <span class="badge <%= r.status === 'APPROVED' ? 'badge-success' : 'badge-danger' %>"><%= readable(r.status) %></span><div><%= r.details %></div><small>Requested <%= friendlyDate(r.requestedAt) %> · Reviewed by <%= r.reviewedBy %> on <%= friendlyDate(r.reviewedAt) %></small></div><% }) %><% } %>
+ </div></div>
+ <%- include("partials/footer") %>
+\ No newline at end of file
+diff --git a/views/staff-allocation.ejs b/views/staff-allocation.ejs
+index 369d48c..d1b115b 100644
+--- a/views/staff-allocation.ejs
++++ b/views/staff-allocation.ejs
+@@ -44,20 +44,20 @@
+     <p class="search-empty" data-search-empty="hod-students" role="status" hidden>No student matches that name or PRN.</p>
+     <div class="table-wrap">
+       <table id="hod-students">
+-        <thead><tr><th>PRN</th><th>Student</th><% if (showCgpa) { %><th>CGPA</th><% } %><% if (showChoices) { %><th>Preferences</th><% } %><th>Current course</th><th>Assign / Update course</th></tr></thead>
++        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><% if (showCgpa) { %><th>CGPA</th><% } %><% if (showChoices) { %><th>Preferences</th><% } %><th>Current course</th><th>Assign / Update course</th></tr></thead>
+         <tbody>
+-          <% students.forEach(student => { %>
++          <% students.forEach((student, index) => { %>
+           <tr data-search="<%= student.name + ' | ' + student.prn %>">
++            <td><%= index + 1 %></td>
+             <td><code><%= student.prn %></code></td>
+             <td><strong><%= student.name %></strong></td>
+             <% if (showCgpa) { %><td><%= Number(student.cgpa || 0).toFixed(2) %></td><% } %>
+             <% if (showChoices) { %>
+-            <td><% if (!student.choices.length) { %><span class="text-muted">Not saved</span><% } %><% student.choices.forEach(choice => { %><div><%= choice.rank %>. <%= choice.name %></div><% }) %></td>
++            <td><% if (!student.choices.length) { %><span class="text-muted">Not saved</span><% } %><% student.choices.forEach(choice => { %><div>Preference <%= choice.rank %>: <%= choice.name %></div><% }) %></td>
+             <% } %>
+             <td>
+               <% if (student.current) { %>
+                 <strong><%= student.current.name %></strong>
+-                <small><%= readable(student.current.status) %></small>
+               <% } else { %>
+                 <span class="text-muted">Not allocated</span>
+               <% } %>
+diff --git a/views/staff-courses.ejs b/views/staff-courses.ejs
+index feefa98..1c66edf 100644
+--- a/views/staff-courses.ejs
++++ b/views/staff-courses.ejs
+@@ -36,4 +36,54 @@
+   </div>
+ </div>
+ 
++<% courses.forEach(c => { %>
++<div class="card mb-md" style="margin-top:20px">
++  <div class="card-header">
++    <h2><%= c.name %> — chosen by <%= c.students %> student<%= c.students === 1 ? "" : "s" %></h2>
++    <% c.byDepartment.forEach(d => { %><span class="badge badge-info"><%= departmentName(d.code) %>: <%= d.count %></span> <% }) %>
++  </div>
++  <div class="card-body flush">
++    <% if (!c.choosers.length) { %>
++      <div class="empty">No student has chosen this course yet.</div>
++    <% } else { %>
++    <div class="table-wrap">
++      <table>
++        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Department</th><th>Chosen as</th></tr></thead>
++        <tbody>
++          <% c.choosers.forEach((s, i) => { %>
++          <tr><td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td><td><%= departmentName(s.department) %></td><td>Preference <%= s.rank %></td></tr>
++          <% }) %>
++        </tbody>
++      </table>
++    </div>
++    <% } %>
++  </div>
++</div>
++<% }) %>
++
++<% if (ownChoices) { %>
++<div class="card" style="margin-top:20px">
++  <div class="card-header"><h2>Courses chosen by your department's students</h2></div>
++  <div class="card-body flush">
++    <% if (!ownChoices.length) { %>
++      <div class="empty">No students in your department yet.</div>
++    <% } else { %>
++    <div class="table-wrap">
++      <table>
++        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Course preferences</th></tr></thead>
++        <tbody>
++          <% ownChoices.forEach((s, i) => { %>
++          <tr>
++            <td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td>
++            <td><% if (!s.choices.length) { %><span class="text-muted">Not saved</span><% } %><% s.choices.forEach(ch => { %><div>Preference <%= ch.rank %>: <%= ch.name %></div><% }) %></td>
++          </tr>
++          <% }) %>
++        </tbody>
++      </table>
++    </div>
++    <% } %>
++  </div>
++</div>
++<% } %>
++
+ <%- include("partials/footer") %>
+diff --git a/views/staff-dashboard.ejs b/views/staff-dashboard.ejs
+index 8bb3db6..0c1c326 100644
+--- a/views/staff-dashboard.ejs
++++ b/views/staff-dashboard.ejs
+@@ -31,9 +31,9 @@
+       <% } else { %>
+       <div class="table-wrap">
+         <table id="staff-students">
+-          <thead><tr><% columns.forEach(column => { %><th><%= column %></th><% }) %></tr></thead>
++          <thead><tr><th>Sl No</th><% columns.forEach(column => { %><th><%= column %></th><% }) %></tr></thead>
+           <tbody>
+-            <% rows.forEach(row => { %><tr><% row.forEach(value => { %><td><%= value === "" ? "—" : value %></td><% }) %></tr><% }) %>
++            <% rows.forEach((row, index) => { %><tr><td><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach(line => { %><div><%= line %></div><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %></tr><% }) %>
+           </tbody>
+         </table>
+       </div>

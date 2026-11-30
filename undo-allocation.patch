@@ -1,0 +1,225 @@
+diff --git a/README.md b/README.md
+index cf756a6..d8642da 100644
+--- a/README.md
++++ b/README.md
+@@ -22,6 +22,7 @@ A Node.js, Express and EJS web application for managing student accounts, profil
+ - Preference submission window control
+ - Provisional and manual course allocation
+ - Allotment review and audit log
++- Undo for the last 5 allocation changes
+ 
+ ### HOD and tutor portal
+ - Accounts created by an administrator, with data access chosen per person
+diff --git a/server.js b/server.js
+index 5ac1c26..406ef41 100644
+--- a/server.js
++++ b/server.js
+@@ -9,6 +9,7 @@ const bcrypt = require("bcryptjs");
+ const config = require("./src/config");
+ const { attachDb, readDb, writeDb, audit, usePostgres } = require("./src/store");
+ const { requireAuth, requireStudent, requireAdmin, csrf } = require("./src/middleware");
++const { rememberAllocation, lastChange, undoAllocation, renameCourseInHistory } = require("./src/allocationHistory");
+ 
+ const app = express();
+ const PORT = Number(process.env.PORT || 3000);
+@@ -480,7 +481,7 @@ app.get("/admin", requireAdmin, (req, res) => {
+   });
+ 
+   const recentAudit = db.audit.slice(0, 10);
+-  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, recentAudit });
++  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, recentAudit, undo: lastChange(db) });
+ });
+ 
+ app.get("/admin/students", requireAdmin, (req, res) => {
+@@ -707,6 +708,7 @@ app.post("/admin/courses/:id/edit", requireAdmin, (req, res) => {
+   const previous = oldId + ": " + course.name + " (" + course.offeredBy + ")";
+   Object.assign(course, { id: newId, name, offeredBy, capacity, description });
+   // Keep saved preferences and allotments linked to the course when its code changes.
++  renameCourseInHistory(db, oldId, newId);
+   [...db.preferences, ...db.allotments].forEach(row => { if (row.courseId === oldId) row.courseId = newId; });
+   audit(db, req.session.user.username, "COURSE_UPDATED", previous + " -> " + newId + ": " + name + " (" + offeredBy + ")");
+   writeDb(db);
+@@ -769,6 +771,7 @@ app.post("/admin/preferences/toggle", requireAdmin, (req, res) => {
+ app.post("/admin/allocation/run", requireAdmin, (req, res) => {
+   const db = readDb(req);
+   if (db.meta.preferencesOpen) { flash(req, "error", "Close preference submission before running allocation."); return res.redirect("/admin"); }
++  rememberAllocation(db, "Merit allocation run", req.session.user.username);
+   db.allotments = [];
+   const preferenceMap = new Map();
+   db.preferences.forEach(p => {
+@@ -819,6 +822,18 @@ app.post("/admin/allocation/run", requireAdmin, (req, res) => {
+   res.redirect("/admin/allotments");
+ });
+ 
++app.post("/admin/allocation/undo", requireAdmin, (req, res) => {
++  const db = readDb(req);
++  const pages = ["/admin", "/admin/allotments", "/admin/manual-allocation"];
++  const back = pages.includes(req.body.from) ? req.body.from : "/admin/allotments";
++  const result = undoAllocation(db);
++  if (result.error) { flash(req, "error", result.error); return res.redirect(back); }
++  audit(db, req.session.user.username, "ALLOCATION_UNDONE", result.undone);
++  writeDb(db);
++  flash(req, "success", "Undone: " + result.undone + ".");
++  res.redirect(back);
++});
++
+ app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
+   const db = readDb(req);
+   const activeStudents = db.students
+@@ -837,7 +852,8 @@ app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
+   res.render("admin-manual-allocation", {
+     title: "Manual Course Allocation",
+     students: activeStudents,
+-    courses: courseUsage
++    courses: courseUsage,
++    undo: lastChange(db)
+   });
+ });
+ 
+@@ -871,6 +887,7 @@ app.post("/admin/manual-allocation/:prn", requireAdmin, (req, res) => {
+     }
+   }
+ 
++  rememberAllocation(db, "Manual allocation for " + student.prn, req.session.user.username);
+   const now = new Date().toISOString();
+   if (!allotment) {
+     allotment = {
+@@ -913,13 +930,14 @@ app.get("/admin/allotments", requireAdmin, (req, res) => {
+     student: db.students.find(s => s.prn === a.prn),
+     course: db.courses.find(c => c.id === a.courseId) || null
+   })).sort((a,b) => (b.cgpa || 0) - (a.cgpa || 0));
+-  res.render("admin-allotments", { title: "Allotment review", rows, status: db.meta.allocationStatus });
++  res.render("admin-allotments", { title: "Allotment review", rows, status: db.meta.allocationStatus, undo: lastChange(db) });
+ });
+ 
+ app.post("/admin/allotments/:prn/approve", requireAdmin, (req, res) => {
+   const db = readDb(req);
+   const row = db.allotments.find(a => a.prn === req.params.prn);
+   if (!row || row.status !== "PROPOSED") { flash(req, "error", "Only proposed allotments can be approved."); return res.redirect("/admin/allotments"); }
++  rememberAllocation(db, "Approval for " + row.prn, req.session.user.username);
+   row.status = "APPROVED";
+   row.reviewedBy = req.session.user.username;
+   row.reviewedAt = new Date().toISOString();
+@@ -934,6 +952,7 @@ app.post("/admin/allotments/:prn/reject", requireAdmin, (req, res) => {
+   const db = readDb(req);
+   const row = db.allotments.find(a => a.prn === req.params.prn);
+   if (!row || row.status !== "PROPOSED") { flash(req, "error", "Only proposed allotments can be rejected."); return res.redirect("/admin/allotments"); }
++  rememberAllocation(db, "Rejection for " + row.prn, req.session.user.username);
+   row.status = "REJECTED";
+   row.reviewedBy = req.session.user.username;
+   row.reviewedAt = new Date().toISOString();
+diff --git a/src/allocationHistory.js b/src/allocationHistory.js
+new file mode 100644
+index 0000000..0a94b32
+--- /dev/null
++++ b/src/allocationHistory.js
+@@ -0,0 +1,53 @@
++// Keeps the allocation as it was before each change, so an administrator can undo it.
++const MAX_STEPS = 5;
++const occupiesSeat = row => row.courseId && ["PROPOSED", "APPROVED"].includes(row.status);
++
++// Call after validation and before changing db.allotments or the allocation status.
++function rememberAllocation(db, label, by) {
++  db.allocationHistory ||= [];
++  db.allocationHistory.push({
++    label, by, at: new Date().toISOString(),
++    status: db.meta.allocationStatus,
++    allotments: structuredClone(db.allotments)
++  });
++  db.allocationHistory = db.allocationHistory.slice(-MAX_STEPS);
++}
++
++function lastChange(db) {
++  const history = db.allocationHistory || [];
++  if (!history.length) return null;
++  const { label, by, at } = history[history.length - 1];
++  return { label, by, at, steps: history.length };
++}
++
++// Restores the previous allocation. Returns { undone } or { error } without changing anything.
++function undoAllocation(db) {
++  const history = db.allocationHistory || [];
++  const entry = history[history.length - 1];
++  if (!entry) return { error: "There is no allocation change to undo." };
++  const seats = {};
++  for (const row of entry.allotments) {
++    if (!row.courseId) continue;
++    const course = db.courses.find(item => item.id === row.courseId);
++    if (!course) return { error: "Cannot undo: course " + row.courseId + " has since been removed." };
++    if (occupiesSeat(row)) {
++      seats[course.id] = (seats[course.id] || 0) + 1;
++      if (seats[course.id] > course.capacity) {
++        return { error: "Cannot undo: " + course.name + " no longer has enough seats. Increase its capacity first." };
++      }
++    }
++  }
++  history.pop();
++  db.allotments = entry.allotments;
++  db.meta.allocationStatus = entry.status;
++  return { undone: entry.label };
++}
++
++// Keeps saved history valid when an administrator changes a course code.
++function renameCourseInHistory(db, oldId, newId) {
++  (db.allocationHistory || []).forEach(entry => entry.allotments.forEach(row => {
++    if (row.courseId === oldId) row.courseId = newId;
++  }));
++}
++
++module.exports = { rememberAllocation, lastChange, undoAllocation, renameCourseInHistory };
+diff --git a/views/admin-allotments.ejs b/views/admin-allotments.ejs
+index e7e7a3c..c13ff6c 100644
+--- a/views/admin-allotments.ejs
++++ b/views/admin-allotments.ejs
+@@ -10,6 +10,8 @@
+   <a href="/admin" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"></use></svg> Back to dashboard</a>
+ </div>
+ 
++<div class="card mb-md"><div class="card-body" style="max-width:520px;"><%- include("partials/undo-allocation") %></div></div>
++
+ <% if (!rows.length) { %>
+   <div class="card"><div class="empty" style="padding:48px;">
+     <div style="font-size:40px;margin-bottom:12px;"><svg class="icon" aria-hidden="true"><use href="/icons.svg#inbox"></use></svg></div>
+diff --git a/views/admin-dashboard.ejs b/views/admin-dashboard.ejs
+index b5f16e7..3755927 100644
+--- a/views/admin-dashboard.ejs
++++ b/views/admin-dashboard.ejs
+@@ -134,6 +134,7 @@
+         <div class="mt-md" style="display:grid;gap:10px;">
+           <form method="post" action="/admin/preferences/toggle"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-secondary btn-full"><%- db.meta.preferencesOpen ? '<svg class="icon" aria-hidden="true"><use href="/icons.svg#lock"></use></svg> Close preferences' : '<svg class="icon" aria-hidden="true"><use href="/icons.svg#unlock"></use></svg> Reopen preferences' %></button></form>
+           <form method="post" action="/admin/allocation/run" onsubmit="return confirm('Generate provisional allotments? Existing results will be replaced.');"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-primary btn-full" <%= db.meta.preferencesOpen ? 'disabled' : '' %>><svg class="icon" aria-hidden="true"><use href="/icons.svg#zap"></use></svg> Run merit allocation</button></form>
++          <%- include("partials/undo-allocation") %>
+           <a class="btn btn-secondary btn-full" href="/admin/allotments"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg> Review allotments</a>
+         </div>
+       </div>
+diff --git a/views/admin-manual-allocation.ejs b/views/admin-manual-allocation.ejs
+index da72095..cb33feb 100644
+--- a/views/admin-manual-allocation.ejs
++++ b/views/admin-manual-allocation.ejs
+@@ -9,6 +9,8 @@
+   <a href="/admin/allotments" class="btn btn-secondary">View allotment results</a>
+ </div>
+ 
++<div class="card mb-md"><div class="card-body" style="max-width:520px;"><%- include("partials/undo-allocation") %></div></div>
++
+ <div class="card mb-md">
+   <div class="card-header"><h2>Course capacity</h2></div>
+   <div class="card-body">
+diff --git a/views/partials/undo-allocation.ejs b/views/partials/undo-allocation.ejs
+new file mode 100644
+index 0000000..6dc9785
+--- /dev/null
++++ b/views/partials/undo-allocation.ejs
+@@ -0,0 +1,12 @@
++<form method="post" action="/admin/allocation/undo" onsubmit="return confirm('Undo the last allocation change? Results will go back to how they were before it.');" style="display:grid;gap:6px;">
++  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
++  <input type="hidden" name="from" value="<%= currentPath %>">
++  <button class="btn btn-secondary btn-full" type="submit" <%= undo ? "" : "disabled" %>>Undo last allocation change</button>
++  <small class="text-muted">
++    <% if (undo) { %>
++      Will undo: <%= undo.label %> (<%= undo.by %>, <%= new Date(undo.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) %>). Steps available: <%= undo.steps %>.
++    <% } else { %>
++      There is nothing to undo yet.
++    <% } %>
++  </small>
++</form>

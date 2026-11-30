@@ -11,11 +11,11 @@ const { allocateManually, seatsTaken, holdsSeat } = require("./manualAllocation"
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
 const PERMISSIONS = [
-  { key: "details", label: "Student details", hint: "CGPA, mobile, email and profile status" },
+  { key: "details", label: "Student details", hint: "CGPA and profile status (tutors also see mobile and email)" },
   { key: "preferences", label: "Course preferences", hint: "Each student's chosen courses in order" },
-  { key: "allotments", label: "Allotment results", hint: "Allotted course and its status" },
+  { key: "allotments", label: "Allotment results", hint: "The course allotted to each student" },
   { key: "download", label: "Excel/CSV download", hint: "Download the data allowed above" },
-  { key: "demand", label: "Course selection counts", hint: "How many students chose each course this department offers", hodOnly: true },
+  { key: "demand", label: "Course selection counts", hint: "How many students chose each course this department offers, and who they are", hodOnly: true },
   { key: "allocate", label: "Allocate courses", hint: "See and change the allocated course of this department's students", hodOnly: true }
 ];
 
@@ -31,21 +31,40 @@ function courseDemand(db, member) {
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(course => {
       const bestRank = new Map();
+      const chosenBy = new Map();
       db.preferences.forEach(p => {
         const student = students.get(p.prn);
         if (p.courseId !== course.id || p.rank > config.maxPreferences || !student || student.department === course.offeredBy) return;
         bestRank.set(p.prn, Math.min(p.rank, bestRank.get(p.prn) ?? p.rank));
+        chosenBy.set(p.prn, { prn: student.prn, name: student.name, department: student.department, rank: bestRank.get(p.prn) });
         everyone.add(p.prn);
       });
       const byChoice = Array.from({ length: config.maxPreferences }, (_, i) =>
         [...bestRank.values()].filter(rank => rank === i + 1).length);
       const allocated = db.allotments.filter(row => row.courseId === course.id && holdsSeat(row)).length;
+      const choosers = [...chosenBy.values()].sort((a, b) => a.rank - b.rank || a.department.localeCompare(b.department) || a.prn.localeCompare(b.prn));
+      const byDepartment = new Map();
+      choosers.forEach(c => byDepartment.set(c.department, (byDepartment.get(c.department) || 0) + 1));
       return {
         id: course.id, name: course.name, capacity: course.capacity, students: bestRank.size,
-        byChoice, allocated, available: Math.max(0, course.capacity - allocated)
+        byChoice, allocated, available: Math.max(0, course.capacity - allocated),
+        choosers, byDepartment: [...byDepartment.entries()].map(([code, count]) => ({ code, count }))
       };
     });
   return { courses, totalStudents: everyone.size };
+}
+
+// Which courses each student of the department chose, in order (HODs with the "preferences" permission).
+function ownStudentChoices(db, member) {
+  const courseName = id => (db.courses.find(course => course.id === id) || {}).name || id || "";
+  return db.students
+    .filter(student => student.department === member.department)
+    .sort((a, b) => a.prn.localeCompare(b.prn))
+    .map(student => ({
+      prn: student.prn, name: student.name,
+      choices: db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+        .sort((a, b) => a.rank - b.rank).map(p => ({ rank: p.rank, name: courseName(p.courseId) }))
+    }));
 }
 
 // The allocation page: the department's active students and the courses they may take.
@@ -86,25 +105,28 @@ function staffTable(db, member) {
   if (!allowed.details && !allowed.preferences && !allowed.allotments) return { columns: [], rows: [] };
   const courseName = id => (db.courses.find(course => course.id === id) || {}).name || id || "";
   const columns = ["PRN", "Name"];
-  if (allowed.details) columns.push("CGPA", "Mobile", "Email", "Profile status");
+  const showContact = member.role !== "HOD"; // HODs don't see students' phone numbers or emails
+  if (allowed.details) columns.push("CGPA", ...(showContact ? ["Mobile", "Email"] : []), "Profile status");
   if (allowed.preferences) columns.push("Course preferences");
-  if (allowed.allotments) columns.push("Allotted course", "Allotment status");
+  if (allowed.allotments) columns.push("Allotted course");
   const rows = db.students
     .filter(student => student.department === member.department)
     .sort((a, b) => a.prn.localeCompare(b.prn))
     .map(student => {
       const row = [student.prn, student.name];
       if (allowed.details) {
-        row.push(student.cgpa ?? "", student.mobile || "", student.email || "",
+        row.push(student.cgpa ?? "", ...(showContact ? [student.mobile || "", student.email || ""] : []),
           student.profileCompleted ? "Completed" : "Incomplete");
       }
       if (allowed.preferences) {
-        row.push(db.preferences.filter(p => p.prn === student.prn).sort((a, b) => a.rank - b.rank)
-          .map(p => p.rank + ". " + courseName(p.courseId)).join("; "));
+        // A list: shown one per line ("Preference 1: ...") on the page and in downloads.
+        row.push(db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+          .sort((a, b) => a.rank - b.rank)
+          .map(p => "Preference " + p.rank + ": " + courseName(p.courseId)));
       }
       if (allowed.allotments) {
         const allotment = db.allotments.find(a => a.prn === student.prn);
-        row.push(allotment ? courseName(allotment.courseId) : "", allotment ? allotment.status : "NOT_ALLOCATED");
+        row.push(allotment ? courseName(allotment.courseId) : "");
       }
       return row;
     });
@@ -278,7 +300,9 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
 
   app.get("/staff/courses", requireStaff, requireHodPermission("demand"), (req, res) => {
     const member = req.staffMember;
-    res.render("staff-courses", { title: "Course selections", member, ...courseDemand(readDb(req), member) });
+    const db = readDb(req);
+    const ownChoices = member.permissions.preferences ? ownStudentChoices(db, member) : null;
+    res.render("staff-courses", { title: "Course selections", member, ownChoices, ...courseDemand(db, member) });
   });
 
   app.get("/staff/allocation", requireStaff, requireHodPermission("allocate"), (req, res) => {
@@ -323,13 +347,14 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     audit(db, member.username, "STAFF_EXPORT", member.department + " (" + format + ")");
     writeDb(db);
     res.setHeader("Content-Disposition", 'attachment; filename="' + fileName + '"');
+    const flat = row => row.map(value => Array.isArray(value) ? value.join("\n") : value);
     if (format === "csv") {
       const quote = value => '"' + safeCell(value).replace(/"/g, '""') + '"';
       res.type("text/csv; charset=utf-8");
-      return res.send("﻿" + [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n"));
+      return res.send("﻿" + [columns, ...rows.map(flat)].map(row => row.map(quote).join(",")).join("\r\n"));
     }
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns, ...rows]), "Students");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns, ...rows.map(flat)]), "Students");
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.send(XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }));
   });

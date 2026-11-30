@@ -36,4 +36,54 @@
   </div>
 </div>
 
+<% courses.forEach(c => { %>
+<div class="card mb-md" style="margin-top:20px">
+  <div class="card-header">
+    <h2><%= c.name %> — chosen by <%= c.students %> student<%= c.students === 1 ? "" : "s" %></h2>
+    <% c.byDepartment.forEach(d => { %><span class="badge badge-info"><%= departmentName(d.code) %>: <%= d.count %></span> <% }) %>
+  </div>
+  <div class="card-body flush">
+    <% if (!c.choosers.length) { %>
+      <div class="empty">No student has chosen this course yet.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Department</th><th>Chosen as</th></tr></thead>
+        <tbody>
+          <% c.choosers.forEach((s, i) => { %>
+          <tr><td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td><td><%= departmentName(s.department) %></td><td>Preference <%= s.rank %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+<% }) %>
+
+<% if (ownChoices) { %>
+<div class="card" style="margin-top:20px">
+  <div class="card-header"><h2>Courses chosen by your department's students</h2></div>
+  <div class="card-body flush">
+    <% if (!ownChoices.length) { %>
+      <div class="empty">No students in your department yet.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Course preferences</th></tr></thead>
+        <tbody>
+          <% ownChoices.forEach((s, i) => { %>
+          <tr>
+            <td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td>
+            <td><% if (!s.choices.length) { %><span class="text-muted">Not saved</span><% } %><% s.choices.forEach(ch => { %><div>Preference <%= ch.rank %>: <%= ch.name %></div><% }) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
 <%- include("partials/footer") %>

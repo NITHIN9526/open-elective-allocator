@@ -1,0 +1,48 @@
+diff --git a/public/app.js b/public/app.js
+index 831ba1a..9a6e53a 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -96,6 +96,9 @@ document.addEventListener('DOMContentLoaded', () => {
+           (!code || row.dataset.department === code);
+         row.style.display = match ? '' : 'none';
+         if (match) shown++;
++        // Serial numbers always run 1, 2, 3 down the rows on screen
++        const serial = row.querySelector('[data-serial]');
++        if (match && serial) serial.textContent = shown;
+       });
+       if (emptyMessage) emptyMessage.hidden = (!q && !code) || shown > 0;
+       if (count) count.textContent = shown;
+diff --git a/public/styles.css b/public/styles.css
+index 4955474..e52f8bd 100644
+--- a/public/styles.css
++++ b/public/styles.css
+@@ -1326,8 +1326,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
+ .table-filters { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+ .department-filter { min-height:42px; max-width:100%; padding:8px 12px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; color:#39463e; font:inherit; font-size:13px; }
+ .department-filter:focus-visible { outline:2px solid #27ac1f; outline-offset:1px; }
+-.preference-table th, .preference-table td { padding-left:12px; padding-right:12px; }
++.preference-table th, .preference-table td { padding-left:10px; padding-right:10px; }
+ .preference-table td { vertical-align:top; }
++.preference-table .serial { width:1%; white-space:nowrap; }
+ .preference-table td small { display:block; }
+ .preference-table td strong + small + .badge { margin-top:6px; }
+ .change-cell { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+diff --git a/views/admin-preferences.ejs b/views/admin-preferences.ejs
+index 959a256..9391b30 100644
+--- a/views/admin-preferences.ejs
++++ b/views/admin-preferences.ejs
+@@ -32,11 +32,12 @@
+     <div class="table-wrap">
+       <table id="preference-table" class="preference-table">
+         <thead>
+-          <tr><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Choice <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
++          <tr><th class="serial">Sl No</th><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Choice <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
+         </thead>
+         <tbody>
+-          <% rows.forEach(row => { const s = row.student; const unlocked = s.preferencesUnlocked === true; const result = row.allotment; %>
++          <% rows.forEach((row, index) => { const s = row.student; const unlocked = s.preferencesUnlocked === true; const result = row.allotment; %>
+           <tr data-department="<%= s.department %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
++            <td class="serial" data-serial><%= index + 1 %></td>
+             <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
+             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
+             <td><%= departmentName(s.department) %></td>

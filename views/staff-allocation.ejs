@@ -44,20 +44,20 @@
     <p class="search-empty" data-search-empty="hod-students" role="status" hidden>No student matches that name or PRN.</p>
     <div class="table-wrap">
       <table id="hod-students">
-        <thead><tr><th>PRN</th><th>Student</th><% if (showCgpa) { %><th>CGPA</th><% } %><% if (showChoices) { %><th>Preferences</th><% } %><th>Current course</th><th>Assign / Update course</th></tr></thead>
+        <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><% if (showCgpa) { %><th>CGPA</th><% } %><% if (showChoices) { %><th>Preferences</th><% } %><th>Current course</th><th>Assign / Update course</th></tr></thead>
         <tbody>
-          <% students.forEach(student => { %>
+          <% students.forEach((student, index) => { %>
           <tr data-search="<%= student.name + ' | ' + student.prn %>">
+            <td><%= index + 1 %></td>
             <td><code><%= student.prn %></code></td>
             <td><strong><%= student.name %></strong></td>
             <% if (showCgpa) { %><td><%= Number(student.cgpa || 0).toFixed(2) %></td><% } %>
             <% if (showChoices) { %>
-            <td><% if (!student.choices.length) { %><span class="text-muted">Not saved</span><% } %><% student.choices.forEach(choice => { %><div><%= choice.rank %>. <%= choice.name %></div><% }) %></td>
+            <td><% if (!student.choices.length) { %><span class="text-muted">Not saved</span><% } %><% student.choices.forEach(choice => { %><div>Preference <%= choice.rank %>: <%= choice.name %></div><% }) %></td>
             <% } %>
             <td>
               <% if (student.current) { %>
                 <strong><%= student.current.name %></strong>
-                <small><%= readable(student.current.status) %></small>
               <% } else { %>
                 <span class="text-muted">Not allocated</span>
               <% } %>
