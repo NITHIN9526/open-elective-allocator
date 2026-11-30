@@ -33,9 +33,9 @@
   <div class="stat-card purple">
     <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#clipboard"></use></svg></div>
     <div class="stat-info">
-      <span class="stat-value" data-count="<%= stats.totalPreferences %>"><%= stats.totalPreferences %></span>
-      <span class="stat-label">Total Preferences</span>
-      <span class="stat-sub"><%= stats.allotted %> allotted</span>
+      <span class="stat-value"><span data-count="<%= stats.profilesCompleted %>"><%= stats.profilesCompleted %></span><span class="stat-of">/ <%= stats.totalStudents %></span></span>
+      <span class="stat-label">Profiles Completed</span>
+      <span class="stat-sub"><%= stats.totalStudents ? Math.floor(stats.profilesCompleted / stats.totalStudents * 100) : 0 %>% of students · <%= stats.totalStudents - stats.profilesCompleted %> not yet completed</span>
     </div>
   </div>
   <div class="stat-card green">

@@ -483,7 +483,7 @@ app.get("/admin", requireAdmin, (req, res) => {
   const stats = {
     totalStudents: db.students.length,
     active: active.length,
-    totalPreferences: db.preferences.length,
+    profilesCompleted: db.students.filter(s => s.profileCompleted === true).length,
     studentsWithPrefs,
     allotted: allottedCount,
     approvedAllotments: approvedCount,
