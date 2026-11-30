@@ -40,18 +40,23 @@
 <div class="card mb-md" style="margin-top:20px">
   <div class="card-header">
     <h2><%= c.name %> — chosen by <%= c.students %> student<%= c.students === 1 ? "" : "s" %></h2>
-    <% c.byDepartment.forEach(d => { %><span class="badge badge-info"><%= departmentName(d.code) %>: <%= d.count %></span> <% }) %>
+    <% if (c.choosers.length) { %>
+    <select class="form-control" style="width:auto;min-width:220px" data-dept-filter="chosen-<%= c.id %>" aria-label="Show students of one department">
+      <option value="">All departments (<%= c.choosers.length %>)</option>
+      <% c.byDepartment.forEach(d => { %><option value="<%= d.code %>"><%= departmentName(d.code) %> (<%= d.count %>)</option><% }) %>
+    </select>
+    <% } %>
   </div>
   <div class="card-body flush">
     <% if (!c.choosers.length) { %>
       <div class="empty">No student has chosen this course yet.</div>
     <% } else { %>
     <div class="table-wrap">
-      <table>
+      <table id="chosen-<%= c.id %>">
         <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Department</th><th>Chosen as</th></tr></thead>
         <tbody>
           <% c.choosers.forEach((s, i) => { %>
-          <tr><td><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td><td><%= departmentName(s.department) %></td><td>Preference <%= s.rank %></td></tr>
+          <tr data-dept="<%= s.department %>"><td data-sl><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td><td><%= departmentName(s.department) %></td><td>Preference <%= s.rank %></td></tr>
           <% }) %>
         </tbody>
       </table>
@@ -87,5 +92,20 @@
   </div>
 </div>
 <% } %>
+
+<script>
+  // Department dropdown: show only that department's students; Sl No is renumbered.
+  document.querySelectorAll('select[data-dept-filter]').forEach(function (select) {
+    select.addEventListener('change', function () {
+      var table = document.getElementById(select.getAttribute('data-dept-filter'));
+      var n = 0;
+      table.querySelectorAll('tbody tr').forEach(function (row) {
+        var show = !select.value || row.getAttribute('data-dept') === select.value;
+        row.hidden = !show;
+        if (show) row.querySelector('[data-sl]').textContent = ++n;
+      });
+    });
+  });
+</script>
 
 <%- include("partials/footer") %>
