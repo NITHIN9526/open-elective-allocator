@@ -26,7 +26,13 @@ function csrf(req, res, next) {
     const expected = req.session.csrfToken;
     if (typeof token !== "string" || !expected || token.length !== expected.length ||
         !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
-      return res.status(403).render("error", { title: "Request rejected", message: "The form security token was invalid. Go back and try again." });
+      // Sign-in forms: send the person to a fresh form instead of a dead end.
+      const loginPath = req.originalUrl.split("?")[0];
+      if (loginPath === "/student/login" || loginPath === "/admin/login") {
+        req.session.flash = { type: "error", message: "Your page had expired. Please sign in again." };
+        return res.redirect(303, loginPath);
+      }
+      return res.status(403).render("error", { title: "Request rejected", message: "The form security token was invalid. Reload the page (do not use the Back button) and try again." });
     }
   }
   next();

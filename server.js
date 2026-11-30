@@ -29,6 +29,12 @@ Object.assign(app.locals, require("./src/ui"));
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.urlencoded({ extended: true, limit: "20kb", parameterLimit: 200 }));
 app.use(express.static(path.join(__dirname, "public")));
+// Pages carry a per-session CSRF token, so they must never be reused from the browser cache
+// (Back button, restored tabs). Static assets above are unaffected.
+app.use((req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 let sessionStore;
 if (usePostgres()) {
   // Sessions live in Postgres so logins survive restarts and work across serverless instances.
