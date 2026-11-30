@@ -13,13 +13,21 @@
 </div>
 
 <!-- KPI Stat Cards -->
-<div class="stats-row three">
+<div class="stats-row">
   <div class="stat-card blue">
     <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"></use></svg></div>
     <div class="stat-info">
       <span class="stat-value" data-count="<%= stats.totalStudents %>"><%= stats.totalStudents %></span>
       <span class="stat-label">Total Students</span>
       <span class="stat-sub">Added by administrators</span>
+    </div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#check-circle"></use></svg></div>
+    <div class="stat-info">
+      <span class="stat-value"><span data-count="<%= stats.studentsWithPrefs %>"><%= stats.studentsWithPrefs %></span><span class="stat-of">/ <%= stats.totalStudents %></span></span>
+      <span class="stat-label">Preferences Saved</span>
+      <span class="stat-sub"><%= stats.totalStudents ? Math.round(stats.studentsWithPrefs / stats.totalStudents * 100) : 0 %>% of students · <%= stats.totalStudents - stats.studentsWithPrefs %> not yet saved</span>
     </div>
   </div>
   <div class="stat-card purple">

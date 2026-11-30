@@ -475,7 +475,8 @@ app.post("/student/preferences", requireStudent, requireCompletedProfile, (req, 
 app.get("/admin", requireAdmin, (req, res) => {
   const db = readDb(req);
   const active = db.students.filter(s => s.accountStatus === "ACTIVE");
-  const studentsWithPrefs = new Set(db.preferences.map(p => p.prn)).size;
+  const savedPrnSet = new Set(db.preferences.map(p => p.prn));
+  const studentsWithPrefs = db.students.filter(s => savedPrnSet.has(s.prn)).length;
   const allottedCount = db.allotments.filter(a => a.status === "PROPOSED" || a.status === "APPROVED").length;
   const approvedCount = db.allotments.filter(a => a.status === "APPROVED").length;
 
