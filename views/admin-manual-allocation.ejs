@@ -30,19 +30,29 @@
 
 <div class="card">
   <div class="card-header">
-    <h2>Active students</h2>
-    <span class="badge badge-info"><%= students.length %> students</span>
+    <h2>Active students (<span data-search-count="manual-table"><%= students.length %></span>)</h2>
+    <div class="table-filters">
+      <select class="department-filter" aria-label="Show one department" data-department-filter="manual-table">
+        <option value="">All departments (<%= students.length %>)</option>
+        <% departments.forEach(d => { const n = students.filter(x => x.department === d.code).length; %><option value="<%= d.code %>"><%= d.name %> (<%= n %>)</option><% }) %>
+      </select>
+      <div class="search-box student-search">
+        <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+        <input type="search" placeholder="Name or PRN" aria-label="Search students by name or PRN" data-search-target="manual-table">
+      </div>
+    </div>
   </div>
   <div class="card-body flush">
     <% if (!students.length) { %>
       <div class="empty">No students to allot yet. Add students first.</div>
     <% } else { %>
+      <p class="search-empty" data-search-empty="manual-table" role="status" hidden>No student matches that department, name or PRN.</p>
       <div class="table-wrap">
-        <table>
+        <table id="manual-table">
           <thead><tr><th>PRN</th><th>Student</th><th>Department</th><th>CGPA</th><th>Current course</th><th>Assign / Update course</th></tr></thead>
           <tbody>
             <% students.forEach(student => { %>
-              <tr>
+              <tr data-department="<%= student.department %>" data-search="<%= student.name + ' | ' + student.prn %>">
                 <td><code><%= student.prn %></code></td>
                 <td><strong><%= student.name %></strong></td>
                 <td><%= departmentName(student.department) %></td>

@@ -916,6 +916,7 @@ app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
   res.render("admin-manual-allocation", {
     title: "Manual Course Allocation",
     students: activeStudents,
+    departments: db.departments,
     courses: courseUsage,
     undo: lastChange(db)
   });
