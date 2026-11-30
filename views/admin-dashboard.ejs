@@ -48,72 +48,60 @@
   </div>
 </div>
 
-<!-- Dashboard Grid -->
+<!-- Preferences by department, and allocation controls -->
 <div class="dashboard-grid">
-  <!-- Left Column -->
   <div class="dashboard-main">
-
-    <!-- Department Overview -->
-    <div class="card">
+    <% const savedTotal = deptStats.reduce((sum, d) => sum + d.saved, 0);
+       const studentTotal = deptStats.reduce((sum, d) => sum + d.total, 0);
+       const largest = Math.max(1, ...deptStats.map(d => d.total)); %>
+    <div class="card" data-chart>
       <div class="card-header">
-        <h2>Department Overview</h2>
-        <span class="badge badge-gray"><%= deptStats.length %> departments</span>
+        <h2>Saved Preferences by Department</h2>
+        <span class="badge badge-gray"><%= savedTotal %> of <%= studentTotal %> students</span>
       </div>
       <div class="card-body">
-        <% deptStats.forEach(dept => { const pct = dept.total > 0 ? Math.round((dept.active / dept.total) * 100) : 0; %>
-        <div class="dept-row">
-          <div class="dept-row-top">
-            <span class="dept-name"><%= dept.name %></span>
-            <div class="dept-badges">
-              <span class="dept-mini-badge active"><%= dept.active %> active</span>
-              <% if (dept.prefsSubmitted) { %><span class="dept-mini-badge prefs"><%= dept.prefsSubmitted %> prefs</span><% } %>
+        <% if (!studentTotal) { %>
+          <div class="empty text-sm">No students yet. Add students and this chart will fill in.</div>
+        <% } else { %>
+          <div class="chart-legend">
+            <span><i class="chart-key saved"></i>Saved</span>
+            <span><i class="chart-key waiting"></i>Not yet saved</span>
+          </div>
+          <ul class="column-chart">
+            <% deptStats.forEach(d => {
+                 const summary = d.total ? d.name + ': ' + d.saved + ' of ' + d.total + ' students saved (' + d.percent + '%), ' + (d.total - d.saved) + ' yet to save' : d.name + ': no students yet';
+                 const height = d.total ? Math.max(6, Math.round((d.total / largest) * 170)) : 0; %>
+            <li>
+              <button type="button" class="chart-column" data-readout="<%= summary %>" aria-label="<%= summary %>" title="<%= summary %>">
+                <span class="chart-plot">
+                  <span class="chart-value"><strong><%= d.saved %></strong><small>of <%= d.total %></small></span>
+                  <span class="chart-bar" style="height:<%= height %>px">
+                    <% if (d.total > d.saved) { %><span class="chart-segment waiting" style="flex-grow:<%= d.total - d.saved %>"></span><% } %>
+                    <% if (d.saved) { %><span class="chart-segment saved" style="flex-grow:<%= d.saved %>"></span><% } %>
+                  </span>
+                </span>
+                <span class="chart-label"><%= d.code %></span>
+              </button>
+            </li>
+            <% }) %>
+          </ul>
+          <p class="chart-readout" data-chart-readout aria-live="polite">Tap or point at a column to see the department's details.</p>
+          <details class="chart-table">
+            <summary>View as table</summary>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Department</th><th>Saved</th><th>Not yet saved</th><th>Students</th><th>Saved %</th></tr></thead>
+                <tbody>
+                  <% deptStats.forEach(d => { %>
+                  <tr><td><strong><%= d.name %></strong><small><%= d.code %></small></td><td><%= d.saved %></td><td><%= d.total - d.saved %></td><td><%= d.total %></td><td><%= d.total ? d.percent + '%' : '—' %></td></tr>
+                  <% }) %>
+                </tbody>
+              </table>
             </div>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill green" style="width:<%= pct %>%"></div>
-          </div>
-          <div class="text-xs text-muted mt-sm"><%= dept.active %> of <%= dept.total %> students active (<%= pct %>%)</div>
-        </div>
-        <% }) %>
+          </details>
+        <% } %>
       </div>
     </div>
-
-    <!-- Course Demand -->
-    <div class="card">
-      <div class="card-header">
-        <h2>Course Demand</h2>
-        <span class="text-muted text-xs">Preference counts &amp; capacity usage</span>
-      </div>
-      <div class="card-body flush">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Course</th><th>Department</th><th>1st Choice</th><th>Total Prefs</th><th>Seated</th><th>Capacity</th><th style="min-width:120px">Utilization</th></tr>
-            </thead>
-            <tbody>
-              <% courseStats.forEach(c => { %>
-              <tr>
-                <td><strong><%= c.name %></strong><small><%= c.id %></small></td>
-                <td><%= c.offeredByName %></td>
-                <td><span class="rank-badge"><%= c.firstChoice %></span></td>
-                <td><%= c.totalPrefs %></td>
-                <td><%= c.seated %></td>
-                <td><%= c.capacity %></td>
-                <td>
-                  <div class="progress-track" style="margin-bottom:4px">
-                    <div class="progress-fill <%= c.utilization >= 90 ? 'red' : c.utilization >= 60 ? 'amber' : 'blue' %>" style="width:<%= c.utilization %>%"></div>
-                  </div>
-                  <span class="text-xs text-muted"><%= c.utilization %>%</span>
-                </td>
-              </tr>
-              <% }) %>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-
   </div>
 
   <!-- Right Column -->
@@ -140,41 +128,42 @@
       </div>
     </div>
 
-    <!-- Quick Navigation -->
-    <div class="card">
-      <div class="card-header"><h2>Quick Actions</h2></div>
-      <div class="card-body" style="padding:8px 10px;">
-        <div class="action-list">
-          <a href="/admin/students" class="action-link"><span class="action-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"></use></svg></span> Manage students <span class="action-arrow"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></span></a>
-          <a href="/admin/courses" class="action-link"><span class="action-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg></span> Edit course capacity <span class="action-arrow"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></span></a>
-          <a href="/admin/preferences" class="action-link"><span class="action-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#list"></use></svg></span> View all preferences <span class="action-arrow"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></span></a>
-          <a href="/admin/audit" class="action-link"><span class="action-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#file"></use></svg></span> Full audit log <span class="action-arrow"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></span></a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Recent Activity -->
-    <div class="card">
-      <div class="card-header">
-        <h2>Recent Activity</h2>
-        <a href="/admin/audit" class="btn btn-ghost btn-sm">View all</a>
-      </div>
-      <div class="card-body">
-        <% if (!recentAudit.length) { %>
-          <div class="empty text-sm">All quiet for now. New activity will show up here.</div>
-        <% } else { %>
-          <% recentAudit.slice(0, 8).forEach(entry => { %>
-          <div class="activity-item">
-            <div class="activity-action"><%= readable(entry.action) %></div>
-            <div class="activity-detail"><%= entry.actor %><% if (entry.details) { %> — <%= entry.details %><% } %></div>
-            <div class="activity-time"><%= friendlyDate(entry.at) %></div>
-          </div>
-          <% }) %>
-        <% } %>
-      </div>
-    </div>
-
   </div>
 </div>
+
+  <!-- Course Demand -->
+  <div class="card course-demand">
+    <div class="card-header">
+      <h2>Course Demand</h2>
+      <span class="text-muted text-xs">Preference counts &amp; capacity usage</span>
+    </div>
+    <div class="card-body flush">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Course</th><th>Department</th><th>1st Choice</th><th>Total Prefs</th><th>Seated</th><th>Capacity</th><th style="min-width:120px">Utilization</th></tr>
+          </thead>
+          <tbody>
+            <% courseStats.forEach(c => { %>
+            <tr>
+              <td><strong><%= c.name %></strong><small><%= c.id %></small></td>
+              <td><%= c.offeredByName %></td>
+              <td><span class="rank-badge"><%= c.firstChoice %></span></td>
+              <td><%= c.totalPrefs %></td>
+              <td><%= c.seated %></td>
+              <td><%= c.capacity %></td>
+              <td>
+                <div class="progress-track" style="margin-bottom:4px">
+                  <div class="progress-fill <%= c.utilization >= 90 ? 'red' : c.utilization >= 60 ? 'amber' : 'blue' %>" style="width:<%= c.utilization %>%"></div>
+                </div>
+                <span class="text-xs text-muted"><%= c.utilization %>%</span>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
 <%- include("partials/footer") %>

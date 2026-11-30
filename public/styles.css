@@ -1302,3 +1302,29 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 /* The home page footer is left-aligned, so the credit lines up with it */
 .oe-auth-page:not(.oe-auth-single) .credit { justify-content:flex-start; }
 @media (max-width:560px) { .credit-link { min-height:44px; } }
+
+/* ------------------------------------------------------
+   Admin dashboard: saved preferences by department
+   ------------------------------------------------------ */
+.chart-legend { display:flex; flex-wrap:wrap; gap:16px; font-size:12px; color:#4e5b53; margin-bottom:12px; }
+.chart-legend span { display:inline-flex; align-items:center; gap:6px; }
+.chart-key { width:11px; height:11px; border-radius:3px; }
+.chart-key.saved, .chart-segment.saved { background:#208e1a; }
+.chart-key.waiting, .chart-segment.waiting { background:#cbd3cd; }
+.column-chart { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); list-style:none; margin:0; padding:0; }
+.column-chart li { min-width:0; display:flex; }
+.chart-column { display:flex; flex-direction:column; width:100%; min-width:0; padding:0; border:0; border-radius:7px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.chart-column:hover, .chart-column.is-active { background:#f4f6f3; }
+.chart-column:focus-visible { outline:2px solid #27ac1f; outline-offset:-2px; }
+.chart-plot { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:220px; width:100%; border-bottom:1px solid #cbd3cd; }
+.chart-value { display:flex; flex-direction:column; align-items:center; line-height:1.25; margin-bottom:6px; color:#18231c; }
+.chart-value strong { font-size:15px; }
+.chart-value small { font-size:11px; color:#657269; white-space:nowrap; }
+.chart-bar { display:flex; flex-direction:column; gap:2px; width:24px; max-width:70%; overflow:hidden; border-radius:4px 4px 0 0; }
+.chart-segment { flex-basis:0; min-height:3px; }
+.chart-label { padding:8px 2px; font-size:12px; font-weight:700; color:#39463e; overflow-wrap:anywhere; }
+.chart-readout { min-height:44px; margin:12px 0 0; padding:10px 12px; border-radius:7px; background:#f4f6f3; font-size:13px; color:#39463e; }
+.chart-table { margin-top:8px; }
+.course-demand { margin-top:20px; }
+@media (max-width:700px) { .dashboard-aside form .btn.btn-full, .dashboard-aside .btn.btn-full { width:100%; justify-content:center; } }
+.chart-table summary { cursor:pointer; min-height:44px; padding:12px 0; font-size:13px; font-weight:700; color:#208e1a; }

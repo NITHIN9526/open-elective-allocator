@@ -44,6 +44,19 @@ document.addEventListener('DOMContentLoaded', () => {
     counters.forEach(el => observer.observe(el));
   }
 
+  /* --- Charts: show a column's details when it is pointed at, focused or tapped --- */
+  document.querySelectorAll('[data-chart]').forEach(chart => {
+    const readout = chart.querySelector('[data-chart-readout]');
+    const columns = chart.querySelectorAll('[data-readout]');
+    columns.forEach(column => {
+      const show = () => {
+        readout.textContent = column.dataset.readout;
+        columns.forEach(other => other.classList.toggle('is-active', other === column));
+      };
+      ['pointerenter', 'focus', 'click'].forEach(type => column.addEventListener(type, show));
+    });
+  });
+
   /* --- On phones each table row is shown as a card, so cells need their column name --- */
   document.querySelectorAll('.table-wrap table').forEach(table => {
     const labels = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());

@@ -81,6 +81,11 @@ function validPreferences(db, student) {
 function preferencesLocked(db, student) {
   return !student.preferencesUnlocked && db.preferences.some(p => p.prn === student.prn);
 }
+// Whole-number percentage that never rounds a partial count to 0% or 100%.
+function percentOf(part, total) {
+  if (!part || !total) return 0;
+  return part >= total ? 100 : Math.min(99, Math.max(1, Math.round((part / total) * 100)));
+}
 function currentStudent(db, req) { return db.students.find(s => s.prn === req.session.user.prn); }
 function homeFor(user) { return user.role === "STUDENT" ? "/student" : user.role === "STAFF" ? "/staff" : "/admin"; }
 
@@ -484,13 +489,12 @@ app.get("/admin", requireAdmin, (req, res) => {
     totalCapacity: db.courses.reduce((sum, c) => sum + c.capacity, 0)
   };
 
+  // How many students in each department have saved their course preferences.
+  const savedPrns = new Set(db.preferences.map(p => p.prn));
   const deptStats = db.departments.map(dept => {
     const ds = db.students.filter(s => s.department === dept.code);
-    return {
-      code: dept.code, name: dept.name, total: ds.length,
-      active: ds.filter(s => s.accountStatus === "ACTIVE").length,
-      prefsSubmitted: ds.filter(s => db.preferences.some(p => p.prn === s.prn)).length
-    };
+    const saved = ds.filter(s => savedPrns.has(s.prn)).length;
+    return { code: dept.code, name: dept.name, total: ds.length, saved, percent: percentOf(saved, ds.length) };
   });
 
   const courseStats = db.courses.map(course => {
@@ -504,8 +508,7 @@ app.get("/admin", requireAdmin, (req, res) => {
     };
   });
 
-  const recentAudit = db.audit.slice(0, 10);
-  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, recentAudit, undo: lastChange(db) });
+  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, undo: lastChange(db) });
 });
 
 app.get("/admin/students", requireAdmin, (req, res) => {
