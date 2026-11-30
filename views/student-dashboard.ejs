@@ -72,16 +72,16 @@
   </div>
   <div class="card-body">
     <% if (changeEnabled) { %>
-      <div class="alert info keep">Your administrator has enabled a change. <%= preferencesOpen ? "Save your new choices; they will lock again." : "Course selection is closed right now, so you can't save yet." %></div>
+      <div class="alert info keep">Your administrator has enabled a change. <%= preferencesOpen ? "Save your new preferences; they will lock again." : "Course selection is closed right now, so you can't save yet." %></div>
     <% } %>
     <% if (outdated) { %>
-      <div class="alert warning">Some of your earlier choices are no longer allowed. <%= preferencesOpen ? "Please choose and save your preferences again." : "Contact the administrator." %></div>
+      <div class="alert warning">Some of your earlier preferences are no longer allowed. <%= preferencesOpen ? "Please choose and save your preferences again." : "Contact the administrator." %></div>
     <% } %>
     <% if (preferencesOpen) { %>
     <% if (!courses.length) { %>
       <div class="alert info">No courses from other departments are available yet.</div>
     <% } else { %>
-    <form method="post" action="/student/preferences" onsubmit="return confirm('Save these choices? They will be locked, and you will need to contact your administrator to change them.');">
+    <form method="post" action="/student/preferences" onsubmit="return confirm('Save these preferences? They will be locked, and you will need to contact your administrator to change them.');">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="preference-grid">
         <% for (let rank = 1; rank <= config.maxPreferences; rank++) { const saved = preferences.find(p => p.rank === rank); %>
@@ -96,7 +96,7 @@
         </div>
         <% } %>
       </div>
-      <p class="text-muted text-xs mt-md">Choose a different course in each box. Preference 1 is required. Your own department's courses aren't listed. <strong>Check carefully: your choices are locked once you save.</strong></p>
+      <p class="text-muted text-xs mt-md">Choose a different course in each box. Preference 1 is required. Your own department's courses aren't listed. <strong>Check carefully: your preferences are locked once you save.</strong></p>
       <div class="mt-md">
         <button class="btn btn-primary btn-lg">Save preferences</button>
       </div>
@@ -111,16 +111,16 @@
 
 <!-- Saved Preferences -->
 <div class="card">
-  <div class="card-header"><h2>Your saved choices</h2><% if (locked) { %><span class="badge badge-gray">Locked</span><% } %></div>
+  <div class="card-header"><h2>Your saved preferences</h2><% if (locked) { %><span class="badge badge-gray">Locked</span><% } %></div>
   <% if (locked) { %>
   <div class="card-body">
     <div class="alert info keep">Your preferences are saved and locked. To change them, contact your administrator and ask to enable a change.</div>
-    <% if (outdated) { %><div class="alert warning keep">Some of your choices are no longer allowed. Please contact your administrator.</div><% } %>
+    <% if (outdated) { %><div class="alert warning keep">Some of your preferences are no longer allowed. Please contact your administrator.</div><% } %>
   </div>
   <% } %>
   <div class="card-body flush">
     <% if (!preferences.length) { %>
-      <div class="empty">Nothing saved yet. Your choices will appear here once you save them.</div>
+      <div class="empty">Nothing saved yet. Your preferences will appear here once you save them.</div>
     <% } else { %>
       <div class="table-wrap">
         <table>

@@ -103,7 +103,7 @@ function studentExportRows(db) {
       CGPA: student.cgpa ?? "", Semester: student.semester ?? db.meta.semester,
       Account_Status: student.accountStatus,
       Profile_Status: student.profileCompleted ? "COMPLETED" : "INCOMPLETE",
-      Choice_1: choice(1), Choice_2: choice(2), Choice_3: choice(3),
+      Preference_1: choice(1), Preference_2: choice(2), Preference_3: choice(3),
       Allocated_Course: courseName, Allocation_Status: allotment ? allotment.status : "NOT_ALLOCATED"
     };
   });

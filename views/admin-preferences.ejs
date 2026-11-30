@@ -3,7 +3,7 @@
 <div class="page-heading">
   <span class="eyebrow">ADMINISTRATION</span>
   <h1>Student Preferences</h1>
-  <p class="text-muted">Choices lock when a student saves them. Use "Enable change" if a student needs to choose again.</p>
+  <p class="text-muted">Preferences lock when a student saves them. Use "Enable change" if a student needs to choose again.</p>
 </div>
 
 <% if (!preferencesOpen && rows.some(row => row.student.preferencesUnlocked)) { %>
@@ -11,7 +11,7 @@
 <% } %>
 
 <% if (!rows.length) { %>
-  <div class="card"><div class="empty">No choices yet. They will appear as students save their preferences.</div></div>
+  <div class="card"><div class="empty">No preferences yet. They will appear as students save their preferences.</div></div>
 <% } else { %>
 <div class="card">
   <div class="card-header">
@@ -32,7 +32,7 @@
     <div class="table-wrap">
       <table id="preference-table" class="preference-table">
         <thead>
-          <tr><th class="serial">Sl No</th><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Choice <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
+          <tr><th class="serial">Sl No</th><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Preference <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
         </thead>
         <tbody>
           <% rows.forEach((row, index) => { const s = row.student; const unlocked = s.preferencesUnlocked === true; const result = row.allotment; %>

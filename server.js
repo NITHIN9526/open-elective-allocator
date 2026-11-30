@@ -818,7 +818,7 @@ app.post("/admin/preferences/:prn/access", requireAdmin, (req, res) => {
   writeDb(db);
   const who = student.name + " (" + student.prn + ")";
   flash(req, "success", !enable ? "Preferences locked again for " + who + "." :
-    "Change enabled for " + who + ". " + (db.meta.preferencesOpen ? "Their choices lock again when they save." :
+    "Change enabled for " + who + ". " + (db.meta.preferencesOpen ? "Their preferences lock again when they save." :
       "Course selection is closed, so open it from the dashboard before they can save."));
   res.redirect("/admin/preferences");
 });
