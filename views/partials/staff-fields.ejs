@@ -3,9 +3,9 @@
 <div class="form-group"><label class="form-label" for="staff-role">Role</label><select class="form-control" id="staff-role" name="role" required><option value="">Select role</option><% Object.keys(roles).forEach(key => { %><option value="<%= key %>" <%= member.role === key ? "selected" : "" %>><%= roles[key] %></option><% }) %></select></div>
 <div class="form-group"><label class="form-label" for="staff-department">Department</label><select class="form-control" id="staff-department" name="department" required><option value="">Select department</option><% departments.forEach(d => { %><option value="<%= d.code %>" <%= member.department === d.code ? "selected" : "" %>><%= d.name %></option><% }) %></select></div>
 <fieldset style="grid-column:1/-1;border:0;padding:0;margin:0;display:grid;gap:10px;">
-  <legend class="form-label" style="margin-bottom:10px;">Data this person can access (own department only)</legend>
+  <legend class="form-label" style="margin-bottom:10px;">What this person can see and do (own department only)</legend>
   <% permissionList.forEach(item => { %>
-  <label style="display:flex;gap:10px;align-items:flex-start;"><input type="checkbox" name="permissions" value="<%= item.key %>" <%= member.permissions[item.key] ? "checked" : "" %>> <span><strong><%= item.label %></strong><br><small class="text-muted"><%= item.hint %></small></span></label>
+  <label class="permission-option" style="display:flex;gap:10px;align-items:flex-start;"><input type="checkbox" name="permissions" value="<%= item.key %>" <%= member.permissions[item.key] ? "checked" : "" %> <%- item.hodOnly ? "data-hod-only" : "" %>> <span><strong><%= item.label %></strong><% if (item.hodOnly) { %> <span class="badge badge-gray">HOD only</span><% } %><br><small class="text-muted"><%= item.hint %></small></span></label>
   <% }) %>
   <small class="text-muted">PRN and name are shown whenever any student data is allowed.</small>
 </fieldset>

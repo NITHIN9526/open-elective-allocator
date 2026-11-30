@@ -1,4 +1,5 @@
-// HOD and tutor accounts: managed by administrators, view-only access to their own department.
+// HOD and tutor accounts: managed by administrators and limited to their own department.
+// Everything is view-only, except that an HOD may be allowed to allocate courses.
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const XLSX = require("xlsx");
@@ -6,14 +7,77 @@ const config = require("./config");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
+const { allocateManually, seatsTaken, holdsSeat } = require("./manualAllocation");
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
 const PERMISSIONS = [
   { key: "details", label: "Student details", hint: "CGPA, mobile, email and profile status" },
   { key: "preferences", label: "Course preferences", hint: "Each student's chosen courses in order" },
   { key: "allotments", label: "Allotment results", hint: "Allotted course and its status" },
-  { key: "download", label: "Excel/CSV download", hint: "Download the data allowed above" }
+  { key: "download", label: "Excel/CSV download", hint: "Download the data allowed above" },
+  { key: "demand", label: "Course selection counts", hint: "How many students chose each course this department offers", hodOnly: true },
+  { key: "allocate", label: "Allocate courses", hint: "See and change the allocated course of this department's students", hodOnly: true }
 ];
+
+// HOD-only permissions are checked against the role every time, not just when saved.
+const hodCan = (member, key) => member.role === "HOD" && Boolean(member.permissions && member.permissions[key]);
+
+// For each course the department offers: how many students (from other departments) chose it.
+function courseDemand(db, member) {
+  const students = new Map(db.students.map(student => [student.prn, student]));
+  const everyone = new Set();
+  const courses = db.courses
+    .filter(course => course.offeredBy === member.department)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(course => {
+      const bestRank = new Map();
+      db.preferences.forEach(p => {
+        const student = students.get(p.prn);
+        if (p.courseId !== course.id || p.rank > config.maxPreferences || !student || student.department === course.offeredBy) return;
+        bestRank.set(p.prn, Math.min(p.rank, bestRank.get(p.prn) ?? p.rank));
+        everyone.add(p.prn);
+      });
+      const byChoice = Array.from({ length: config.maxPreferences }, (_, i) =>
+        [...bestRank.values()].filter(rank => rank === i + 1).length);
+      const allocated = db.allotments.filter(row => row.courseId === course.id && holdsSeat(row)).length;
+      return {
+        id: course.id, name: course.name, capacity: course.capacity, students: bestRank.size,
+        byChoice, allocated, available: Math.max(0, course.capacity - allocated)
+      };
+    });
+  return { courses, totalStudents: everyone.size };
+}
+
+// The allocation page: the department's active students and the courses they may take.
+// CGPA and preferences are included only if those permissions are also given.
+function allocationPage(db, member) {
+  const allowed = member.permissions || {};
+  const courses = db.courses
+    .filter(course => course.offeredBy !== member.department)
+    .map(course => ({ id: course.id, name: course.name, capacity: course.capacity, used: seatsTaken(db, course.id) }));
+  const students = db.students
+    .filter(student => student.department === member.department && student.accountStatus === "ACTIVE")
+    .sort((a, b) => a.prn.localeCompare(b.prn))
+    .map(student => {
+      const allotment = db.allotments.find(row => row.prn === student.prn);
+      const course = allotment && db.courses.find(item => item.id === allotment.courseId);
+      const options = courses.map(item => ({ id: item.id, name: item.name, capacity: item.capacity, used: seatsTaken(db, item.id, student.prn) }));
+      // A course of their own department (set by an administrator) is shown so saving doesn't remove it by accident.
+      if (course && course.offeredBy === member.department) {
+        options.push({ id: course.id, name: course.name, capacity: course.capacity, used: seatsTaken(db, course.id, student.prn) });
+      }
+      return {
+        prn: student.prn, name: student.name,
+        cgpa: allowed.details ? student.cgpa : null,
+        choices: !allowed.preferences ? [] : db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+          .sort((a, b) => a.rank - b.rank)
+          .map(p => ({ rank: p.rank, name: (db.courses.find(item => item.id === p.courseId) || {}).name || p.courseId })),
+        current: course ? { id: course.id, name: course.name, status: allotment.status } : null,
+        options
+      };
+    });
+  return { courses, students, showCgpa: Boolean(allowed.details), showChoices: Boolean(allowed.preferences) };
+}
 
 // Builds the only student data a staff member may see. The dashboard and the
 // downloads both use this, so a permission applies to both in the same way.
@@ -56,7 +120,9 @@ function readForm(db, body, current) {
     permissions: {}
   };
   const ticked = [].concat(body.permissions || []);
-  PERMISSIONS.forEach(item => { values.permissions[item.key] = ticked.includes(item.key); });
+  PERMISSIONS.forEach(item => {
+    values.permissions[item.key] = ticked.includes(item.key) && (!item.hodOnly || values.role === "HOD");
+  });
   let error = null;
   if (!values.name || values.name.length > 150) error = "Enter a valid name.";
   else if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(values.username)) error = "Username must be 3–40 letters, numbers, dots, hyphens or underscores.";
@@ -80,8 +146,16 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
       return req.session.destroy(() => res.redirect("/staff/login"));
     }
     req.staffMember = member;
+    res.locals.staffAccess = { demand: hodCan(member, "demand"), allocate: hodCan(member, "allocate") };
     next();
   }
+
+  const requireHodPermission = key => (req, res, next) => {
+    if (!hodCan(req.staffMember, key)) {
+      return res.status(403).render("error", { title: "Access denied", message: "Your account does not have permission for this page." });
+    }
+    next();
+  };
 
   // ---- Administrator: manage HOD and tutor accounts ----
   app.get("/admin/staff", requireAdmin, (req, res) => {
@@ -200,6 +274,40 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
       title: "Department students", member, roleName: ROLES[member.role], semester: config.semester,
       ...staffTable(db, member)
     });
+  });
+
+  app.get("/staff/courses", requireStaff, requireHodPermission("demand"), (req, res) => {
+    const member = req.staffMember;
+    res.render("staff-courses", { title: "Course selections", member, ...courseDemand(readDb(req), member) });
+  });
+
+  app.get("/staff/allocation", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const member = req.staffMember;
+    res.render("staff-allocation", { title: "Allocate courses", member, ...allocationPage(readDb(req), member) });
+  });
+
+  app.post("/staff/allocation/:prn", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const db = readDb(req);
+    const member = req.staffMember;
+    const done = (type, message) => { flash(req, type, message); res.redirect("/staff/allocation"); };
+    const student = db.students.find(s => s.prn === req.params.prn &&
+      s.department === member.department && s.accountStatus === "ACTIVE");
+    if (!student) return done("error", "Student not found in your department.");
+    if (typeof req.body.courseId !== "string") return done("error", "Select a course.");
+    const courseId = req.body.courseId.trim();
+    const allotment = db.allotments.find(row => row.prn === student.prn);
+    const currentId = (allotment && allotment.courseId) || "";
+    const course = db.courses.find(item => item.id === courseId);
+    const ownDepartment = Boolean(course) && course.offeredBy === student.department;
+    // Nothing to change: don't record an undo step for it.
+    if (courseId === currentId && (!courseId || ownDepartment || allotment.status === "APPROVED")) {
+      return done("info", "No change was made for " + student.prn + ".");
+    }
+    if (ownDepartment) return done("error", "Students can't be given a course from their own department.");
+    const result = allocateManually(db, student, courseId, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
+    if (result.error) return done("error", result.error);
+    writeDb(db);
+    done("success", result.message);
   });
 
   // POST (not GET) so that recording the download in the audit log is saved safely.

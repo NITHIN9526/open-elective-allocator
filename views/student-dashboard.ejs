@@ -50,7 +50,7 @@
     <% } else if (allottedCourse) { %>
       <div class="result-course-name"><%= allottedCourse.name %></div>
       <p><%= allottedCourse.id %> · Offered by <%= departmentName(allottedCourse.offeredBy) %></p>
-      <p class="mt-sm"><% if (allotment.preferenceRank) { %>This was your preference <strong class="rank-badge">#<%= allotment.preferenceRank %></strong><% } else { %>Assigned by your administrator<% } %></p>
+      <p class="mt-sm"><% if (allotment.preferenceRank) { %>This was your preference <strong class="rank-badge">#<%= allotment.preferenceRank %></strong><% } else { %>Assigned by your <%= String(allotment.reviewedBy || '').endsWith(' (HOD)') ? 'HOD' : 'administrator' %><% } %></p>
       <% if (allotment.status === 'APPROVED') { %><p class="mt-md"><strong>All set. Best wishes for your course!</strong></p><% } %>
       <% if (allotment.status === 'PROPOSED') { %><p class="mt-md">This isn't final yet. Your administrator still has to approve it.</p><% } %>
       <% if (allotment.status === 'REJECTED') { %><p class="mt-md">This allotment was not approved. Please speak to your administrator.</p><% } %>

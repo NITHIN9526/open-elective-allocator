@@ -8,6 +8,7 @@ const STATUS_LABELS = {
   PENDING_ADMIN_REVIEW: "Waiting for admin review",
   NOT_STARTED: "Not started",
   MANUAL_ADMIN_UPDATED: "Updated by admin",
+  MANUAL_HOD_UPDATED: "Updated by HOD",
   ACTIVE: "Active"
 };
 

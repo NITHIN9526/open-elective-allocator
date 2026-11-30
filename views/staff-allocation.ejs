@@ -1,0 +1,86 @@
+<%- include("partials/header", { title }) %>
+
+<div class="page-heading">
+  <span class="eyebrow">HOD PORTAL</span>
+  <h1>Allocate Courses</h1>
+  <p class="text-muted">Give or change a course for <%= departmentName(member.department) %> students. What you save here is approved straight away.</p>
+</div>
+
+<div class="card mb-md">
+  <div class="card-header"><h2>Course capacity</h2></div>
+  <div class="card-body">
+    <% if (!courses.length) { %>
+      <div class="empty">There are no courses from other departments yet.</div>
+    <% } else { %>
+    <div class="stats-row">
+      <% courses.forEach(course => { %>
+      <div class="stat-card">
+        <div class="stat-info">
+          <span class="stat-label"><%= course.name %></span>
+          <span class="stat-value"><%= course.used %> / <%= course.capacity %></span>
+          <span class="stat-sub"><%= Math.max(0, course.capacity - course.used) %> seats available</span>
+        </div>
+      </div>
+      <% }) %>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Your students (<span data-search-count="hod-students"><%= students.length %></span>)</h2>
+    <% if (students.length) { %>
+    <div class="search-box student-search">
+      <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+      <input type="search" placeholder="Name or PRN" aria-label="Search students by name or PRN" data-search-target="hod-students">
+    </div>
+    <% } %>
+  </div>
+  <div class="card-body flush">
+    <% if (!students.length) { %>
+      <div class="empty">No active students in your department yet.</div>
+    <% } else { %>
+    <p class="search-empty" data-search-empty="hod-students" role="status" hidden>No student matches that name or PRN.</p>
+    <div class="table-wrap">
+      <table id="hod-students">
+        <thead><tr><th>PRN</th><th>Student</th><% if (showCgpa) { %><th>CGPA</th><% } %><% if (showChoices) { %><th>Preferences</th><% } %><th>Current course</th><th>Assign / Update course</th></tr></thead>
+        <tbody>
+          <% students.forEach(student => { %>
+          <tr data-search="<%= student.name + ' | ' + student.prn %>">
+            <td><code><%= student.prn %></code></td>
+            <td><strong><%= student.name %></strong></td>
+            <% if (showCgpa) { %><td><%= Number(student.cgpa || 0).toFixed(2) %></td><% } %>
+            <% if (showChoices) { %>
+            <td><% if (!student.choices.length) { %><span class="text-muted">Not saved</span><% } %><% student.choices.forEach(choice => { %><div><%= choice.rank %>. <%= choice.name %></div><% }) %></td>
+            <% } %>
+            <td>
+              <% if (student.current) { %>
+                <strong><%= student.current.name %></strong>
+                <small><%= readable(student.current.status) %></small>
+              <% } else { %>
+                <span class="text-muted">Not allocated</span>
+              <% } %>
+            </td>
+            <td>
+              <form class="allocate-form" method="post" action="/staff/allocation/<%= encodeURIComponent(student.prn) %>">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <select name="courseId" aria-label="Course for <%= student.name %>">
+                  <option value="">Not allocated</option>
+                  <% student.options.forEach(course => { %>
+                  <option value="<%= course.id %>" <%= student.current && student.current.id === course.id ? "selected" : "" %>><%= course.name %> (<%= course.used %>/<%= course.capacity %>)</option>
+                  <% }) %>
+                </select>
+                <button class="btn btn-primary btn-sm">Save</button>
+              </form>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

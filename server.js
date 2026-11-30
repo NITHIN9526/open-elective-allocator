@@ -10,6 +10,7 @@ const config = require("./src/config");
 const { attachDb, readDb, writeDb, audit, usePostgres } = require("./src/store");
 const { requireAuth, requireStudent, requireAdmin, csrf } = require("./src/middleware");
 const { rememberAllocation, lastChange, undoAllocation, renameCourseInHistory } = require("./src/allocationHistory");
+const { allocateManually } = require("./src/manualAllocation");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -59,6 +60,7 @@ app.use((req, res, next) => {
     return department ? department.name : (code || "—");
   };
   res.locals.currentPath = req.path;
+  res.locals.staffAccess = null; // filled in for HOD pages
   next();
 });
 // Mount this router after shared view locals are initialized. Its EJS views
@@ -927,60 +929,13 @@ app.post("/admin/manual-allocation/:prn", requireAdmin, (req, res) => {
   }
 
   const courseId = String(req.body.courseId || "").trim();
-  let allotment = db.allotments.find(row => row.prn === student.prn);
-  const previousCourseId = allotment ? allotment.courseId : null;
-
-  if (courseId && !db.courses.some(course => course.id === courseId)) {
-    flash(req, "error", "Select a valid course.");
+  const result = allocateManually(db, student, courseId, req.session.user.username, "MANUAL_ADMIN_UPDATED");
+  if (result.error) {
+    flash(req, "error", result.error);
     return res.redirect("/admin/manual-allocation");
   }
-
-  if (courseId) {
-    const course = db.courses.find(item => item.id === courseId);
-    const occupied = db.allotments.filter(row =>
-      row.prn !== student.prn &&
-      row.courseId === courseId &&
-      ["PROPOSED", "APPROVED"].includes(row.status)
-    ).length;
-    if (occupied >= course.capacity) {
-      flash(req, "error", course.name + " has reached its capacity (" + course.capacity + ").");
-      return res.redirect("/admin/manual-allocation");
-    }
-  }
-
-  rememberAllocation(db, "Manual allocation for " + student.prn, req.session.user.username);
-  const now = new Date().toISOString();
-  if (!allotment) {
-    allotment = {
-      prn: student.prn,
-      courseId: null,
-      cgpa: Number(student.cgpa) || 0,
-      preferenceRank: null,
-      status: "UNALLOCATED",
-      tieFlag: false,
-      reviewedBy: null,
-      reviewedAt: null
-    };
-    db.allotments.push(allotment);
-  }
-
-  allotment.courseId = courseId || null;
-  allotment.cgpa = Number(student.cgpa) || 0;
-  allotment.preferenceRank = null;
-  allotment.status = courseId ? "APPROVED" : "UNALLOCATED";
-  allotment.reviewedBy = req.session.user.username;
-  allotment.reviewedAt = now;
-
-  const oldName = db.courses.find(course => course.id === previousCourseId)?.name || "Not allocated";
-  const newName = db.courses.find(course => course.id === courseId)?.name || "Not allocated";
-  audit(db, req.session.user.username, "MANUAL_COURSE_ALLOCATION",
-    student.prn + ": " + oldName + " -> " + newName);
-  db.meta.allocationStatus = "MANUAL_ADMIN_UPDATED";
   writeDb(db);
-
-  flash(req, "success", courseId
-    ? student.prn + " allocated to " + newName + "."
-    : student.prn + " is now marked as not allocated.");
+  flash(req, "success", result.message);
   res.redirect("/admin/manual-allocation");
 });
 

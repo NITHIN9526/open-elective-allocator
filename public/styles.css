@@ -1337,3 +1337,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .table-filters { width:100%; }
   .department-filter { width:100%; min-height:44px; font-size:16px; }
 }
+
+/* ------------------------------------------------------
+   HOD permissions and course allocation
+   ------------------------------------------------------ */
+.permission-option:has(input:disabled) { opacity:.55; }
+.permission-option input { flex:none; width:16px; height:16px; margin:3px 0 0; }
+.allocate-form { display:flex; gap:8px; align-items:center; min-width:240px; }
+.allocate-form select { flex:1; min-width:0; min-height:38px; padding:6px 10px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; color:#39463e; font:inherit; font-size:13px; }
+@media (max-width:700px) { .allocate-form { min-width:0; flex-wrap:wrap; } .allocate-form select { flex:1 1 100%; min-height:44px; font-size:16px; } }

@@ -111,6 +111,18 @@ document.addEventListener('DOMContentLoaded', () => {
     filterRows();
   });
 
+  /* --- Some staff permissions apply to HODs only --- */
+  const roleSelect = document.querySelector('select[name="role"]');
+  const hodBoxes = document.querySelectorAll('input[data-hod-only]');
+  if (roleSelect && hodBoxes.length) {
+    const syncRole = () => hodBoxes.forEach(box => {
+      box.disabled = roleSelect.value === 'TUTOR';
+      if (box.disabled) box.checked = false;
+    });
+    roleSelect.addEventListener('change', syncRole);
+    syncRole();
+  }
+
   /* --- A course picked in one preference box cannot be picked in another --- */
   const preferenceBoxes = Array.from(document.querySelectorAll('select[data-preference]'));
   const syncPreferences = () => {
