@@ -77,6 +77,10 @@ function validPreferences(db, student) {
       canChooseCourse(student, db.courses.find(c => c.id === p.courseId)))
     .sort((a, b) => a.rank - b.rank);
 }
+// Saved preferences stay locked until an administrator enables a change for that student.
+function preferencesLocked(db, student) {
+  return !student.preferencesUnlocked && db.preferences.some(p => p.prn === student.prn);
+}
 function currentStudent(db, req) { return db.students.find(s => s.prn === req.session.user.prn); }
 function homeFor(user) { return user.role === "STUDENT" ? "/student" : user.role === "STAFF" ? "/staff" : "/admin"; }
 
@@ -418,13 +422,20 @@ app.get("/student", requireStudent, requireCompletedProfile, (req, res) => {
   const prefs = validPreferences(db, student);
   const outdated = db.preferences.filter(p => p.prn === student.prn).length > prefs.length;
   const allotment = db.allotments.find(a => a.prn === student.prn) || null;
-  res.render("student-dashboard", { title: "Student dashboard", student, courses: db.courses.filter(course => canChooseCourse(student, course)), preferences: prefs, outdated, allotment, preferencesOpen: db.meta.preferencesOpen });
+  const allottedCourse = allotment && allotment.courseId ? db.courses.find(c => c.id === allotment.courseId) || null : null;
+  const locked = preferencesLocked(db, student);
+  const changeEnabled = !locked && Boolean(student.preferencesUnlocked);
+  res.render("student-dashboard", { title: "Student dashboard", student, courses: db.courses.filter(course => canChooseCourse(student, course)), preferences: prefs, outdated, allotment, allottedCourse, locked, changeEnabled, preferencesOpen: db.meta.preferencesOpen });
 });
 
 app.post("/student/preferences", requireStudent, requireCompletedProfile, (req, res) => {
   const db = readDb(req);
-  if (!db.meta.preferencesOpen) { flash(req, "error", "Preference submission is currently closed."); return res.redirect("/student"); }
   const student = currentStudent(db, req);
+  if (preferencesLocked(db, student)) {
+    flash(req, "error", "Your preferences are locked. Contact your administrator to enable a change.");
+    return res.redirect("/student");
+  }
+  if (!db.meta.preferencesOpen) { flash(req, "error", "Preference submission is currently closed."); return res.redirect("/student"); }
   // One dropdown per priority: choice1, choice2, choice3.
   const selected = [];
   for (let rank = 1; rank <= config.maxPreferences; rank++) {
@@ -446,9 +457,10 @@ app.post("/student/preferences", requireStudent, requireCompletedProfile, (req, 
   selected.forEach(item => db.preferences.push({
     id: db.counters.preference++, prn: student.prn, courseId: item.courseId, rank: item.rank, submittedAt: new Date().toISOString()
   }));
+  delete student.preferencesUnlocked;
   audit(db, student.prn, "PREFERENCES_SAVED", `${selected.length} preferences saved`);
   writeDb(db);
-  flash(req, "success", "Your course preferences have been saved.");
+  flash(req, "success", "Your course preferences have been saved and locked.");
   res.redirect("/student");
 });
 
@@ -769,7 +781,28 @@ app.get("/admin/preferences", requireAdmin, (req, res) => {
     student: s,
     preferences: db.preferences.filter(p => p.prn === s.prn).sort((a,b) => a.rank-b.rank).map(p => ({ ...p, course: db.courses.find(c => c.id === p.courseId) }))
   })).filter(x => x.preferences.length);
-  res.render("admin-preferences", { title: "Student preferences", rows });
+  res.render("admin-preferences", { title: "Student preferences", rows, preferencesOpen: db.meta.preferencesOpen });
+});
+
+// Let one student change saved preferences, or lock them again.
+app.post("/admin/preferences/:prn/access", requireAdmin, (req, res) => {
+  const db = readDb(req);
+  const student = db.students.find(s => s.prn === req.params.prn);
+  const action = req.body.action;
+  if (!student || !["enable", "lock"].includes(action) || !db.preferences.some(p => p.prn === student.prn)) {
+    flash(req, "error", "No saved preferences were found for this student.");
+    return res.redirect("/admin/preferences");
+  }
+  const enable = action === "enable";
+  if (enable) student.preferencesUnlocked = true;
+  else delete student.preferencesUnlocked;
+  audit(db, req.session.user.username, enable ? "PREFERENCE_CHANGE_ENABLED" : "PREFERENCES_LOCKED", student.prn);
+  writeDb(db);
+  const who = student.name + " (" + student.prn + ")";
+  flash(req, "success", !enable ? "Preferences locked again for " + who + "." :
+    "Change enabled for " + who + ". " + (db.meta.preferencesOpen ? "Their choices lock again when they save." :
+      "Course selection is closed, so open it from the dashboard before they can save."));
+  res.redirect("/admin/preferences");
 });
 
 app.post("/admin/preferences/toggle", requireAdmin, (req, res) => {
@@ -981,12 +1014,8 @@ app.get("/admin/audit", requireAdmin, (req, res) => {
   res.render("admin-audit", { title: "Audit log", entries: db.audit });
 });
 
-app.get("/student/result", requireStudent, requireCompletedProfile, (req, res) => {
-  const db = readDb(req);
-  const result = db.allotments.find(a => a.prn === req.session.user.prn);
-  const course = result && result.courseId ? db.courses.find(c => c.id === result.courseId) : null;
-  res.render("student-result", { title: "My allotment", result, course });
-});
+// The result now lives on the dashboard; keep old links working.
+app.get("/student/result", requireStudent, (req, res) => res.redirect("/student"));
 
 require("./src/staff")(app, { loginLimiter, flash });
 

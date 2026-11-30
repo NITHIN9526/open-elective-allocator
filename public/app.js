@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterRows = () => {
       const q = tidy(input.value);
       let shown = 0;
-      table.querySelectorAll('tbody tr').forEach(row => {
+      table.querySelectorAll('tbody tr, .pref-card').forEach(row => {
         // Rows with data-search are matched on those details only, not on button or status text
         const match = !q || tidy(row.dataset.search ?? row.textContent).includes(q);
         row.style.display = match ? '' : 'none';

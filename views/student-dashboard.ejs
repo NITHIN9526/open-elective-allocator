@@ -28,15 +28,42 @@
       <span class="stat-label">Your CGPA</span>
     </div>
   </div>
-  <div class="stat-card <%= preferencesOpen ? 'green' : 'amber' %>">
-    <div class="stat-icon"><%- preferencesOpen ? '<svg class="icon" aria-hidden="true"><use href="/icons.svg#check-circle"></use></svg>' : '<svg class="icon" aria-hidden="true"><use href="/icons.svg#x"></use></svg>' %></div>
+  <div class="stat-card <%= locked || preferencesOpen ? 'green' : 'amber' %>">
+    <div class="stat-icon"><%- locked || preferencesOpen ? '<svg class="icon" aria-hidden="true"><use href="/icons.svg#check-circle"></use></svg>' : '<svg class="icon" aria-hidden="true"><use href="/icons.svg#x"></use></svg>' %></div>
     <div class="stat-info">
-      <span class="stat-value"><%= preferencesOpen ? 'Open' : 'Closed' %></span>
+      <span class="stat-value"><%= locked ? 'Locked' : preferencesOpen ? 'Open' : 'Closed' %></span>
       <span class="stat-label">Course selection</span>
     </div>
   </div>
 </div>
 
+<!-- Allotment result -->
+<div class="card mb-md">
+  <div class="card-header">
+    <h2>Allocated to course</h2>
+    <% if (allotment) { %><span class="badge <%= allotment.status === 'APPROVED' ? 'badge-success' : allotment.status === 'PROPOSED' ? 'badge-warning' : allotment.status === 'REJECTED' ? 'badge-danger' : 'badge-gray' %>"><%= readable(allotment.status) %></span><% } %>
+  </div>
+  <div class="card-body result-panel compact">
+    <% if (!allotment) { %>
+      <p><strong>Your result isn't ready yet.</strong></p>
+      <p class="mt-sm">Courses haven't been allotted yet. Please check back a little later.</p>
+    <% } else if (allottedCourse) { %>
+      <div class="result-course-name"><%= allottedCourse.name %></div>
+      <p><%= allottedCourse.id %> · Offered by <%= departmentName(allottedCourse.offeredBy) %></p>
+      <p class="mt-sm"><% if (allotment.preferenceRank) { %>This was your preference <strong class="rank-badge">#<%= allotment.preferenceRank %></strong><% } else { %>Assigned by your administrator<% } %></p>
+      <% if (allotment.status === 'APPROVED') { %><p class="mt-md"><strong>All set. Best wishes for your course!</strong></p><% } %>
+      <% if (allotment.status === 'PROPOSED') { %><p class="mt-md">This isn't final yet. Your administrator still has to approve it.</p><% } %>
+      <% if (allotment.status === 'REJECTED') { %><p class="mt-md">This allotment was not approved. Please speak to your administrator.</p><% } %>
+    <% } else { %>
+      <p>We couldn't give you a course from your preferences. Please speak to your administrator.</p>
+    <% } %>
+    <% if (allotment && allotment.tieFlag) { %>
+      <div class="alert info mt-md keep">Another student has the same CGPA, so your administrator will take a closer look.</div>
+    <% } %>
+  </div>
+</div>
+
+<% if (!locked) { %>
 <!-- Course Preferences Form -->
 <div class="card mb-md">
   <div class="card-header">
@@ -44,6 +71,9 @@
     <span class="text-muted text-xs">Preference 1 is the course you want most</span>
   </div>
   <div class="card-body">
+    <% if (changeEnabled) { %>
+      <div class="alert info keep">Your administrator has enabled a change. <%= preferencesOpen ? "Save your new choices; they will lock again." : "Course selection is closed right now, so you can't save yet." %></div>
+    <% } %>
     <% if (outdated) { %>
       <div class="alert warning">Some of your earlier choices are no longer allowed. <%= preferencesOpen ? "Please choose and save your preferences again." : "Contact the administrator." %></div>
     <% } %>
@@ -51,7 +81,7 @@
     <% if (!courses.length) { %>
       <div class="alert info">No courses from other departments are available yet.</div>
     <% } else { %>
-    <form method="post" action="/student/preferences">
+    <form method="post" action="/student/preferences" onsubmit="return confirm('Save these choices? They will be locked, and you will need to contact your administrator to change them.');">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="preference-grid">
         <% for (let rank = 1; rank <= config.maxPreferences; rank++) { const saved = preferences.find(p => p.rank === rank); %>
@@ -66,7 +96,7 @@
         </div>
         <% } %>
       </div>
-      <p class="text-muted text-xs mt-md">Choose a different course in each box. Preference 1 is required. Your own department's courses aren't listed. You can change your choices while selection is open.</p>
+      <p class="text-muted text-xs mt-md">Choose a different course in each box. Preference 1 is required. Your own department's courses aren't listed. <strong>Check carefully: your choices are locked once you save.</strong></p>
       <div class="mt-md">
         <button class="btn btn-primary btn-lg">Save preferences</button>
       </div>
@@ -77,10 +107,17 @@
     <% } %>
   </div>
 </div>
+<% } %>
 
 <!-- Saved Preferences -->
 <div class="card">
-  <div class="card-header"><h2>Your saved choices</h2></div>
+  <div class="card-header"><h2>Your saved choices</h2><% if (locked) { %><span class="badge badge-gray">Locked</span><% } %></div>
+  <% if (locked) { %>
+  <div class="card-body">
+    <div class="alert info keep">Your preferences are saved and locked. To change them, contact your administrator and ask to enable a change.</div>
+    <% if (outdated) { %><div class="alert warning keep">Some of your choices are no longer allowed. Please contact your administrator.</div><% } %>
+  </div>
+  <% } %>
   <div class="card-body flush">
     <% if (!preferences.length) { %>
       <div class="empty">Nothing saved yet. Your choices will appear here once you save them.</div>

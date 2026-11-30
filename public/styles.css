@@ -1020,11 +1020,17 @@ tr:hover td { background:#f8faf7; }
 .nav-icon,.stat-icon,.action-icon { display:inline-flex; align-items:center; justify-content:center; }
 .icon-library { position:absolute; width:0; height:0; overflow:hidden; }
 .search-icon .icon { width:17px; height:17px; }
-.student-search { flex:0 1 340px; }
+.student-search { width:340px; max-width:100%; }
 .student-search input { width:100%; min-width:0; }
 .student-search:focus-within { border-color:#27ac1f; }
 .search-box.student-search input:focus, .search-box.student-search input:focus-visible { outline:none; box-shadow:none; }
 .row-actions { display:flex; gap:6px; }
+.heading-row > .student-search { margin-bottom:16px; }
+.card-body > .alert:last-child { margin-bottom:0; }
+.pref-card-top { gap:10px; flex-wrap:wrap; }
+.pref-badges { display:flex; gap:6px; flex-wrap:wrap; }
+.result-panel.compact { padding:24px 18px; }
+.result-panel.compact .result-course-name { margin:0 0 6px; font-size:24px; overflow-wrap:anywhere; }
 .card-body > p.text-muted + form { margin-top:14px; }
 .card-body form .form-hint { margin-bottom:14px; }
 .search-empty { margin:0; padding:20px; text-align:center; color:var(--gray-500); }
@@ -1246,7 +1252,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .heading-row .page-heading { margin-bottom:0; }
   .heading-row > .search-box, .heading-row > .search-box input { width:100%; max-width:none; }
   .heading-row > .btn { width:100%; justify-content:center; }
-  .card-header .student-search { flex:0 0 auto; width:100%; min-height:44px; }
+  .heading-row > .student-search { margin-bottom:0; }
+  .student-search { width:100%; min-height:44px; }
   .student-search input { min-height:30px; font-size:16px; }
 }
 
@@ -1256,10 +1263,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .has-sidebar .topbar-password { width:42px; height:42px; padding:0; justify-content:center; }
 
   /* Student and HOD menus: even, easy-to-tap buttons */
-  .brand-bar:not(.public-brand-bar) .brand-nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); }
+  .brand-bar:not(.public-brand-bar) .brand-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .brand-bar:not(.public-brand-bar) .brand-nav a, .brand-bar:not(.public-brand-bar) .brand-nav .nav-logout { width:100%; min-height:44px; justify-content:center; text-align:center; }
-
-  .brand-bar:not(.public-brand-bar) .brand-nav a:nth-child(4) ~ form { grid-column:span 2; }
 
   /* Summary cards: two across; the student's three stay full width */
   .stats-row:not(.three) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }

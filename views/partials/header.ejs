@@ -92,7 +92,6 @@
     <nav class="brand-nav">
       <a href="/student/profile" <%- currentPath === '/student/profile' ? 'aria-current="page"' : '' %>>My Profile</a>
       <a href="/student" <%- currentPath === '/student' ? 'aria-current="page"' : '' %>>Dashboard</a>
-      <a href="/student/result" <%- currentPath === '/student/result' ? 'aria-current="page"' : '' %>>My Result</a>
       <a href="/student/change-password" <%- currentPath === '/student/change-password' ? 'aria-current="page"' : '' %>>Change Password</a>
       <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-logout">Sign out</button></form>
     </nav>

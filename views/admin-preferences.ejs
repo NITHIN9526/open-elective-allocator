@@ -1,32 +1,55 @@
 <%- include("partials/header", { title }) %>
 
-<div class="page-heading">
-  <span class="eyebrow">ADMINISTRATION</span>
-  <h1>Student Preferences</h1>
-  <p class="text-muted">The courses your students are hoping for.</p>
+<div class="heading-row">
+  <div class="page-heading">
+    <span class="eyebrow">ADMINISTRATION</span>
+    <h1>Student Preferences</h1>
+    <p class="text-muted">Choices lock when a student saves them. Use "Enable change" if a student needs to choose again.</p>
+  </div>
+  <% if (rows.length) { %>
+  <div class="search-box student-search">
+    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+    <input type="search" placeholder="Name, PRN or admission no." aria-label="Search preferences by name, PRN or admission number" data-search-target="preference-list">
+  </div>
+  <% } %>
 </div>
+
+<% if (!preferencesOpen && rows.some(row => row.student.preferencesUnlocked)) { %>
+  <div class="alert warning keep">Course selection is closed. Students with a change enabled can save only after you open it from the dashboard.</div>
+<% } %>
 
 <% if (!rows.length) { %>
   <div class="card"><div class="empty">No choices yet. They will appear as students save their preferences.</div></div>
 <% } else { %>
-  <% rows.forEach(row => { %>
-  <div class="card pref-card">
+  <p class="search-empty" data-search-empty="preference-list" role="status" hidden>No student matches that name, PRN or admission number.</p>
+  <div id="preference-list">
+  <% rows.forEach(row => { const unlocked = row.student.preferencesUnlocked === true; %>
+  <div class="card pref-card" data-search="<%= [row.student.name, row.student.prn, row.student.admissionNo].filter(Boolean).join(' | ') %>">
     <div class="card-body">
       <div class="pref-card-top">
         <div>
           <strong><%= row.student.name %></strong>
           <small><%= row.student.prn %> · <%= departmentName(row.student.department) %> · CGPA <%= Number(row.student.cgpa).toFixed(2) %></small>
         </div>
-        <span class="badge <%= row.student.accountStatus === 'ACTIVE' ? 'badge-success' : 'badge-warning' %>"><%= readable(row.student.accountStatus) %></span>
+        <div class="pref-badges">
+          <span class="badge <%= row.student.accountStatus === 'ACTIVE' ? 'badge-success' : 'badge-warning' %>"><%= readable(row.student.accountStatus) %></span>
+          <span class="badge <%= unlocked ? 'badge-warning' : 'badge-gray' %>"><%= unlocked ? 'Change enabled' : 'Locked' %></span>
+        </div>
       </div>
       <ol class="pref-list">
         <% row.preferences.forEach(p => { %>
         <li><%= p.course ? p.course.name : p.courseId %> <span class="text-xs text-muted">(<%= p.courseId %>)</span></li>
         <% }) %>
       </ol>
+      <form method="post" action="/admin/preferences/<%= encodeURIComponent(row.student.prn) %>/access" class="mt-sm">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="action" value="<%= unlocked ? 'lock' : 'enable' %>">
+        <button class="btn btn-secondary btn-sm" type="submit"><%= unlocked ? 'Lock again' : 'Enable change' %></button>
+      </form>
     </div>
   </div>
   <% }) %>
+  </div>
 <% } %>
 
 <%- include("partials/footer") %>
