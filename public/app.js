@@ -57,6 +57,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  /* --- Course demand: show the table for the chosen preference number --- */
+  const demandView = document.querySelector('select[data-demand-view]');
+  if (demandView) {
+    const showDemand = () => document.querySelectorAll('[data-demand-table]').forEach(table => {
+      table.hidden = table.dataset.demandTable !== demandView.value;
+    });
+    demandView.addEventListener('change', showDemand);
+    showDemand();
+  }
+
   /* --- On phones each table row is shown as a card, so cells need their column name --- */
   document.querySelectorAll('.table-wrap table').forEach(table => {
     const labels = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());

@@ -11,6 +11,7 @@ const { attachDb, readDb, writeDb, audit, usePostgres } = require("./src/store")
 const { requireAuth, requireStudent, requireAdmin, csrf } = require("./src/middleware");
 const { rememberAllocation, lastChange, undoAllocation, renameCourseInHistory } = require("./src/allocationHistory");
 const { allocateManually } = require("./src/manualAllocation");
+const { demandMatrix } = require("./src/demandMatrix");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -510,7 +511,7 @@ app.get("/admin", requireAdmin, (req, res) => {
     };
   });
 
-  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, undo: lastChange(db) });
+  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, demand: demandMatrix(db), undo: lastChange(db) });
 });
 
 app.get("/admin/students", requireAdmin, (req, res) => {

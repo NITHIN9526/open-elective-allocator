@@ -135,34 +135,77 @@
   <div class="card course-demand">
     <div class="card-header">
       <h2>Course Demand</h2>
-      <span class="text-muted text-xs">Preference counts &amp; capacity usage</span>
+      <% if (demand.views[0].rows.length) { %>
+      <div class="table-filters">
+        <select class="department-filter" data-demand-view aria-label="Which preferences to count">
+          <% demand.views.forEach(view => { %><option value="<%= view.key %>"><%= view.label %></option><% }) %>
+        </select>
+      </div>
+      <% } %>
     </div>
     <div class="card-body flush">
-      <div class="table-wrap">
-        <table>
+      <% if (!demand.views[0].rows.length) { %>
+      <div class="empty text-sm">No courses yet. Add courses to see which departments ask for them.</div>
+      <% } else { %>
+      <p class="demand-note">Number of students from each department who chose each course. <span class="demand-key"></span> marks the course's own department.</p>
+      <% demand.views.forEach((view, viewIndex) => { %>
+      <div class="demand-wrap" data-demand-table="<%= view.key %>" <%- viewIndex ? 'hidden' : '' %>>
+        <table class="demand-matrix">
           <thead>
-            <tr><th>Course</th><th>Department</th><th>1st Choice</th><th>Total Prefs</th><th>Seated</th><th>Capacity</th><th style="min-width:120px">Utilization</th></tr>
+            <tr>
+              <th scope="col">Course</th>
+              <th scope="col"><%= view.key === 'all' ? 'Students' : 'Choice ' + view.key %></th>
+              <% demand.departments.forEach(d => { %><th scope="col" title="<%= d.name %>"><%= d.code %></th><% }) %>
+            </tr>
           </thead>
           <tbody>
-            <% courseStats.forEach(c => { %>
+            <% view.rows.forEach(row => { %>
             <tr>
-              <td><strong><%= c.name %></strong><small><%= c.id %></small></td>
-              <td><%= c.offeredByName %></td>
-              <td><span class="rank-badge"><%= c.firstChoice %></span></td>
-              <td><%= c.totalPrefs %></td>
-              <td><%= c.seated %></td>
-              <td><%= c.capacity %></td>
-              <td>
-                <div class="progress-track" style="margin-bottom:4px">
-                  <div class="progress-fill <%= c.utilization >= 90 ? 'red' : c.utilization >= 60 ? 'amber' : 'blue' %>" style="width:<%= c.utilization %>%"></div>
-                </div>
-                <span class="text-xs text-muted"><%= c.utilization %>%</span>
-              </td>
+              <th scope="row"><%= row.name %> (<%= row.offeredBy %>)</th>
+              <td class="demand-count"><%= row.total %></td>
+              <% row.counts.forEach((count, i) => { const own = demand.departments[i].code === row.offeredBy; %><td <%- own ? 'class="own" title="Own department"' : '' %>><%= count %></td><% }) %>
             </tr>
             <% }) %>
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td class="demand-count"><%= view.total %></td>
+              <% view.totals.forEach(total => { %><td><%= total %></td><% }) %>
+            </tr>
+          </tfoot>
         </table>
       </div>
+      <% }) %>
+      <% } %>
+      <details class="demand-seats">
+        <summary>Seats and capacity</summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Course</th><th>Department</th><th>1st Choice</th><th>Total Prefs</th><th>Seated</th><th>Capacity</th><th style="min-width:120px">Utilization</th></tr>
+            </thead>
+            <tbody>
+              <% courseStats.forEach(c => { %>
+              <tr>
+                <td><strong><%= c.name %></strong><small><%= c.id %></small></td>
+                <td><%= c.offeredByName %></td>
+                <td><span class="rank-badge"><%= c.firstChoice %></span></td>
+                <td><%= c.totalPrefs %></td>
+                <td><%= c.seated %></td>
+                <td><%= c.capacity %></td>
+                <td>
+                  <div class="progress-track" style="margin-bottom:4px">
+                    <div class="progress-fill <%= c.utilization >= 90 ? 'red' : c.utilization >= 60 ? 'amber' : 'blue' %>" style="width:<%= c.utilization %>%"></div>
+                  </div>
+                  <span class="text-xs text-muted"><%= c.utilization %>%</span>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   </div>
 
