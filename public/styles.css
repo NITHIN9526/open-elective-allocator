@@ -1385,3 +1385,7 @@ table.demand-matrix tr > th, table.demand-matrix tr > td { border-right:1px soli
 .donut-legend li { display:flex; align-items:center; gap:8px; font-size:14px; }
 .donut-legend li span { flex:1; }
 .donut-legend .donut-total { border-top:1px solid var(--gray-200); padding-top:10px; color:#4e5b53; }
+
+/* Admin students table: narrow serial number column, tighter cells so every column still fits */
+#students-table .serial { width:1%; white-space:nowrap; }
+@media (min-width:701px) { #students-table th, #students-table td { padding-left:8px; padding-right:8px; } }

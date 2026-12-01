@@ -48,13 +48,14 @@
       <table id="students-table">
         <thead>
           <tr>
-            <th>PRN</th><th>Admission No.</th><th>Name</th><th>Department</th><th>CGPA</th>
+            <th class="serial">Sl No</th><th>PRN</th><th>Admission No.</th><th>Name</th><th>Department</th><th>CGPA</th>
             <th>Account Status</th><th>Profile Status</th><th>Preferences</th><th>Action</th>
           </tr>
         </thead>
         <tbody>
-          <% students.forEach(s => { %>
+          <% students.forEach((s, index) => { %>
           <tr data-department="<%= s.department %>" data-prefs="<%= s.preferencesSaved ? 'saved' : 'not-saved' %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
+            <td class="serial" data-serial><%= index + 1 %></td>
             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
             <td><% if (s.admissionNo) { %><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.admissionNo %></code><% } else { %><span class="text-muted">Not added</span><% } %></td>
             <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
