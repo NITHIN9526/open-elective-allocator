@@ -523,7 +523,9 @@ app.get("/admin", requireAdmin, (req, res) => {
 
 app.get("/admin/students", requireAdmin, (req, res) => {
   const db = readDb(req);
-  res.render("admin-students", { title: "Student management", students: db.students, departments: db.departments });
+  const savedPrns = new Set(db.preferences.map(p => p.prn));
+  const students = db.students.map(s => ({ ...s, preferencesSaved: savedPrns.has(s.prn) }));
+  res.render("admin-students", { title: "Student management", students, departments: db.departments });
 });
 
 app.post("/admin/students", requireAdmin, loginLimiter, async (req, res) => {
