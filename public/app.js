@@ -90,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tidy = text => text.toLowerCase().replace(/\s+/g, ' ').trim();
     const department = document.querySelector(`[data-department-filter="${tableId}"]`);
     const count = document.querySelector(`[data-search-count="${tableId}"]`);
+    const status = document.querySelector(`[data-status-filter="${tableId}"]`);
     // The chosen department is remembered, so it stays selected after a button reloads the page
     const memory = `department:${tableId}`;
     if (department) {
@@ -99,21 +100,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterRows = () => {
       const q = tidy(input.value);
       const code = department ? department.value : '';
+      const prefs = status ? status.value : '';
       let shown = 0;
       table.querySelectorAll('tbody tr').forEach(row => {
         // Rows with data-search are matched on those details only, not on button or status text
         const match = (!q || tidy(row.dataset.search ?? row.textContent).includes(q)) &&
-          (!code || row.dataset.department === code);
+          (!code || row.dataset.department === code) &&
+          (!prefs || row.dataset.prefs === prefs);
         row.style.display = match ? '' : 'none';
         if (match) shown++;
         // Serial numbers always run 1, 2, 3 down the rows on screen
         const serial = row.querySelector('[data-serial]');
         if (match && serial) serial.textContent = shown;
       });
-      if (emptyMessage) emptyMessage.hidden = (!q && !code) || shown > 0;
+      if (emptyMessage) emptyMessage.hidden = (!q && !code && !prefs) || shown > 0;
       if (count) count.textContent = shown;
     };
     input.addEventListener('input', filterRows);
+    if (status) status.addEventListener('change', filterRows);
     if (department) department.addEventListener('change', () => {
       try { sessionStorage.setItem(memory, department.value); } catch (error) { /* storage unavailable */ }
       filterRows();
