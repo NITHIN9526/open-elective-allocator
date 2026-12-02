@@ -10,11 +10,11 @@ const holdsSeat = row => ["PROPOSED", "APPROVED"].includes(row.status);
 const seatsTaken = (db, courseId, exceptPrn) =>
   db.allotments.filter(row => row.prn !== exceptPrn && row.courseId === courseId && holdsSeat(row)).length;
 
-// Students from other departments who chose the course within their allowed preferences.
+// Students from other departments who chose the course as their FIRST preference.
 const demandFor = (db, course) => {
   const department = new Map(db.students.map(s => [s.prn, s.department]));
   return new Set(db.preferences
-    .filter(p => p.courseId === course.id && p.rank <= config.maxPreferences && department.has(p.prn) && department.get(p.prn) !== course.offeredBy)
+    .filter(p => p.courseId === course.id && p.rank === 1 && department.has(p.prn) && department.get(p.prn) !== course.offeredBy)
     .map(p => p.prn)).size;
 };
 const highDemand = (db, course) => demandFor(db, course) > course.capacity;
