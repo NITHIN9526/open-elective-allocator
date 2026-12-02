@@ -1391,7 +1391,8 @@ table.demand-matrix tr > th, table.demand-matrix tr > td { border-right:1px soli
 @media (min-width:701px) { #students-table th, #students-table td { padding-left:8px; padding-right:8px; } }
 
 /* HOD students page: tick boxes and allocate */
-.bulk-bar form { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.bulk-bar form { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.bulk-bar .allocate-form select { flex:0 1 260px; }
 .select-cell { width:1%; white-space:nowrap; }
 .select-cell label { display:inline-flex; align-items:center; gap:6px; font:inherit; cursor:pointer; }
 .select-cell input { width:18px; height:18px; margin:0; }

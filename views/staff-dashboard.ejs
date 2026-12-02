@@ -82,10 +82,16 @@
     <% if (allocation && rows.length) { %>
     <div class="card-header bulk-bar">
       <h2>Allocate courses</h2>
-      <form method="post" action="/staff/allocation-first-preference" id="bulk-form" data-bulk-form>
+      <form method="post" action="/staff/allocation-course" id="bulk-form" data-bulk-form class="allocate-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <span class="text-muted" data-selected-count>0 selected</span>
-        <button class="btn btn-primary btn-sm" type="submit" disabled data-bulk-button>Give selected students their 1st preference</button>
+        <select name="courseId" aria-label="Course for the selected students" data-course-select>
+          <option value="" selected>Select course</option>
+          <option value="__none">Not allocated (remove course)</option>
+          <% allocation.courses.forEach(course => { %><option value="<%= course.id %>"><%= course.name %> (<%= course.used %>/<%= course.capacity %>)</option><% }) %>
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit" disabled data-bulk-button data-needs-course>Save</button>
+        <button class="btn btn-secondary btn-sm" type="submit" disabled data-bulk-button formaction="/staff/allocation-first-preference" formnovalidate data-first-preference>Give 1st preference</button>
       </form>
     </div>
     <% } %>
@@ -98,7 +104,7 @@
           <thead><tr>
             <% if (allocation) { %><th class="select-cell"><label><input type="checkbox" data-select-all aria-label="Select all shown students"> <span>Select</span></label></th><% } %>
             <th>Sl No</th><% columns.forEach(column => { %><th><%= column %></th><% }) %>
-            <% if (allocation) { %><% if (showCurrent) { %><th>Current course</th><% } %><th>Assign / Update course</th><% } %>
+            <% if (allocation && showCurrent) { %><th>Current course</th><% } %>
           </tr></thead>
           <tbody>
             <% rows.forEach((row, index) => { const a = byPrn.get(row[0]); %><tr data-search="<%= row[0] + ' | ' + row[1] %>">
@@ -106,20 +112,6 @@
               <td data-serial><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %>
               <% if (allocation) { %>
               <% if (showCurrent) { %><td><% if (a && a.current) { %><strong><%= a.current.name %></strong><% } else { %><span class="text-muted">Not allocated</span><% } %></td><% } %>
-              <td>
-                <% if (!a) { %><span class="text-muted">—</span><% } else { %>
-                <form class="allocate-form" method="post" action="/staff/allocation/<%= encodeURIComponent(a.prn) %>">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <select name="courseId" aria-label="Course for <%= a.name %>">
-                    <option value="">Not allocated</option>
-                    <% a.options.forEach(course => { %>
-                    <option value="<%= course.id %>" <%= a.current && a.current.id === course.id ? "selected" : "" %>><%= course.name %> (<%= course.used %>/<%= course.capacity %>)</option>
-                    <% }) %>
-                  </select>
-                  <button class="btn btn-primary btn-sm">Save</button>
-                </form>
-                <% } %>
-              </td>
               <% } %>
             </tr><% }) %>
           </tbody>

@@ -70,4 +70,29 @@ function allocateFirstPreferences(db, students, by, allocationStatus) {
   return summary;
 }
 
-module.exports = { allocateManually, allocateFirstPreferences, seatsTaken, holdsSeat };
+// Gives every one of the students the same course (an empty courseId means "not allocated").
+// Higher CGPA first when seats run short. All changes make ONE undo step.
+// Returns { allocated, unchanged, full: [prn] } or { error }.
+function allocateToCourse(db, students, courseId, by, allocationStatus) {
+  const course = courseId ? db.courses.find(item => item.id === courseId) : null;
+  if (courseId && !course) return { error: "Select a valid course." };
+  const summary = { allocated: 0, unchanged: 0, full: [], course };
+  const plan = [];
+  for (const student of students) {
+    if (course && course.offeredBy === student.department) return { error: "Students can't be given a course from their own department." };
+    const row = db.allotments.find(item => item.prn === student.prn);
+    const same = row && (row.courseId || "") === courseId && (!courseId || row.status === "APPROVED");
+    if (same) summary.unchanged++; else plan.push(student);
+  }
+  if (!plan.length) return summary;
+  plan.sort((a, b) => (Number(b.cgpa) || 0) - (Number(a.cgpa) || 0) || a.prn.localeCompare(b.prn));
+  rememberAllocation(db, (course ? course.name + " for " : "Not allocated for ") + plan.length + " student" + (plan.length === 1 ? "" : "s"), by);
+  for (const student of plan) {
+    const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false });
+    if (result.error) summary.full.push(student.prn); else summary.allocated++;
+  }
+  if (!summary.allocated) db.allocationHistory.pop();
+  return summary;
+}
+
+module.exports = { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat };

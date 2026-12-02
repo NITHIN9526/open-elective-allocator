@@ -7,7 +7,7 @@ const config = require("./config");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
-const { allocateManually, allocateFirstPreferences, seatsTaken, holdsSeat } = require("./manualAllocation");
+const { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat } = require("./manualAllocation");
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
 const PERMISSIONS = [
@@ -331,28 +331,28 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     done(r.allocated ? "success" : "error", base + (notes.length ? " " + notes.join("; ") + "." : ""));
   });
 
-  app.post("/staff/allocation/:prn", requireStaff, requireHodPermission("allocate"), (req, res) => {
+  // Selected students all get the chosen course.
+  app.post("/staff/allocation-course", requireStaff, requireHodPermission("allocate"), (req, res) => {
     const db = readDb(req);
     const member = req.staffMember;
     const done = (type, message) => { flash(req, type, message); res.redirect("/staff"); };
-    const student = db.students.find(s => s.prn === req.params.prn &&
-      s.department === member.department && s.accountStatus === "ACTIVE");
-    if (!student) return done("error", "Student not found in your department.");
+    const raw = req.body.prns;
+    const prns = new Set((Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(v => typeof v === "string"));
+    if (!prns.size) return done("error", "Tick at least one student first.");
     if (typeof req.body.courseId !== "string") return done("error", "Select a course.");
-    const courseId = req.body.courseId.trim();
-    const allotment = db.allotments.find(row => row.prn === student.prn);
-    const currentId = (allotment && allotment.courseId) || "";
-    const course = db.courses.find(item => item.id === courseId);
-    const ownDepartment = Boolean(course) && course.offeredBy === student.department;
-    // Nothing to change: don't record an undo step for it.
-    if (courseId === currentId && (!courseId || ownDepartment || allotment.status === "APPROVED")) {
-      return done("info", "No change was made for " + student.prn + ".");
-    }
-    if (ownDepartment) return done("error", "Students can't be given a course from their own department.");
-    const result = allocateManually(db, student, courseId, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
-    if (result.error) return done("error", result.error);
-    writeDb(db);
-    done("success", result.message);
+    const courseId = req.body.courseId.trim() === "__none" ? "" : req.body.courseId.trim();
+    if (req.body.courseId.trim() === "") return done("error", "Select a course first.");
+    const students = db.students.filter(s => prns.has(s.prn) && s.department === member.department && s.accountStatus === "ACTIVE");
+    if (!students.length) return done("error", "None of the selected students are in your department.");
+    const r = allocateToCourse(db, students, courseId, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
+    if (r.error) return done("error", r.error);
+    if (r.allocated) writeDb(db);
+    const what = r.course ? "allocated to " + r.course.name : "marked as not allocated";
+    const notes = [];
+    if (r.unchanged) notes.push(r.unchanged + " already had it");
+    if (r.full.length) notes.push(r.full.length + " not given because the course is full (" + r.full.join(", ") + ")");
+    done(r.allocated ? "success" : "error",
+      (r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " " + what + "." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
   });
 
   // POST (not GET) so that recording the download in the audit log is saved safely.

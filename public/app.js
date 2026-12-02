@@ -125,19 +125,21 @@ document.addEventListener('DOMContentLoaded', () => {
     filterRows();
   });
 
-  /* --- HOD: tick students, then give them their first preference --- */
+  /* --- HOD: tick students, pick a course (or 1st preference) and save --- */
   const bulkForm = document.querySelector('[data-bulk-form]');
   if (bulkForm) {
     const boxes = () => Array.from(document.querySelectorAll('input[data-select-row]'));
     const shown = box => box.closest('tr').style.display !== 'none';
     const selectAll = document.querySelector('input[data-select-all]');
-    const button = bulkForm.querySelector('[data-bulk-button]');
+    const courseSelect = bulkForm.querySelector('[data-course-select]');
     const label = bulkForm.querySelector('[data-selected-count]');
     const refresh = () => {
       const picked = boxes().filter(box => box.checked && shown(box)).length;
       const visible = boxes().filter(shown);
       label.textContent = picked + ' selected';
-      button.disabled = picked === 0;
+      bulkForm.querySelectorAll('[data-bulk-button]').forEach(button => {
+        button.disabled = picked === 0 || (button.hasAttribute('data-needs-course') && !courseSelect.value);
+      });
       if (selectAll) {
         selectAll.checked = visible.length > 0 && visible.every(box => box.checked);
         selectAll.indeterminate = !selectAll.checked && visible.some(box => box.checked);
@@ -148,12 +150,20 @@ document.addEventListener('DOMContentLoaded', () => {
       refresh();
     });
     document.addEventListener('change', event => { if (event.target.matches('input[data-select-row]')) refresh(); });
+    courseSelect.addEventListener('change', refresh);
     // Searching changes which rows are shown
     document.querySelectorAll('[data-search-target]').forEach(input => input.addEventListener('input', refresh));
     bulkForm.addEventListener('submit', event => {
       const picked = boxes().filter(box => box.checked && shown(box));
       if (!picked.length) { event.preventDefault(); return; }
-      if (!window.confirm('Give ' + picked.length + ' selected student' + (picked.length === 1 ? '' : 's') + ' their first preference as their course?')) { event.preventDefault(); return; }
+      const many = picked.length + ' selected student' + (picked.length === 1 ? '' : 's');
+      const firstPreference = event.submitter && event.submitter.hasAttribute('data-first-preference');
+      const text = firstPreference
+        ? 'Give ' + many + ' their first preference as their course?'
+        : (courseSelect.value === '__none'
+          ? 'Remove the allocated course from ' + many + '?'
+          : 'Allocate ' + many + ' to "' + courseSelect.options[courseSelect.selectedIndex].text.replace(/ \(\d+\/\d+\)$/, '') + '"?');
+      if (!window.confirm(text)) { event.preventDefault(); return; }
       // Rows hidden by a search are not sent
       boxes().filter(box => !shown(box)).forEach(box => { box.disabled = true; });
     });
