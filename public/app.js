@@ -190,6 +190,46 @@ document.addEventListener('DOMContentLoaded', () => {
     refresh();
   }
 
+  /* --- HOD: one radio per preference column, set for everyone at once or changed per student --- */
+  const prefForm = document.querySelector('[data-pref-form]');
+  if (prefForm) {
+    const radios = () => Array.from(document.querySelectorAll('input[data-pref-radio]'));
+    const rowShown = input => input.closest('tr').style.display !== 'none';
+    const scope = document.querySelector('[data-pref-scope]');
+    const count = prefForm.querySelector('[data-pref-count]');
+    const button = prefForm.querySelector('[data-pref-button]');
+    const students = () => {
+      const byName = {};
+      radios().filter(rowShown).forEach(r => { (byName[r.name] ||= []).push(r); });
+      return Object.values(byName);
+    };
+    const refresh = () => {
+      const chosen = students().filter(group => group.some(r => r.checked)).length;
+      count.textContent = chosen + ' chosen';
+      button.disabled = chosen === 0;
+    };
+    document.querySelectorAll('input[data-pref-bulk]').forEach(bulk => bulk.addEventListener('change', () => {
+      const onlyEmpty = scope.value === 'unselected';
+      students().forEach(group => {
+        if (onlyEmpty && group.some(r => r.checked)) return;
+        const match = group.find(r => r.value === bulk.value);
+        if (match) match.checked = true; // students without that preference are left as they are
+      });
+      refresh();
+    }));
+    document.addEventListener('change', event => { if (event.target.matches('input[data-pref-radio]')) refresh(); });
+    document.querySelectorAll('[data-search-target]').forEach(input => input.addEventListener('input', refresh));
+    prefForm.addEventListener('submit', event => {
+      const picked = students().filter(group => group.some(r => r.checked)).length;
+      if (!picked) { event.preventDefault(); return; }
+      if (!window.confirm('Allocate ' + picked + ' student' + (picked === 1 ? '' : 's') + ' to the course of the preference chosen for each?')) { event.preventDefault(); return; }
+      // Rows hidden by a search are not sent
+      radios().filter(r => !rowShown(r)).forEach(r => { r.disabled = true; });
+    });
+    window.addEventListener('pageshow', refresh);
+    refresh();
+  }
+
   /* --- Some staff permissions apply to HODs only --- */
   const roleSelect = document.querySelector('select[name="role"]');
   const hodBoxes = document.querySelectorAll('input[data-hod-only]');

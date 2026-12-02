@@ -366,6 +366,40 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
       (r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " " + what + "." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
   });
 
+  // Each student gets the course of the preference column picked for them (radio buttons on the Students page).
+  app.post("/staff/allocation-by-preference", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const db = readDb(req);
+    const member = req.staffMember;
+    const done = (type, message) => { flash(req, type, message); res.redirect("/staff"); };
+    const students = db.students.filter(s => s.department === member.department && s.accountStatus === "ACTIVE");
+    const groups = new Map(); // courseId -> students
+    let skipped = 0;
+    for (const student of students) {
+      const rank = Number(req.body["pick_" + student.prn]);
+      if (!Number.isInteger(rank) || rank < 1 || rank > config.maxPreferences) continue;
+      const choice = db.preferences.find(p => p.prn === student.prn && p.rank === rank);
+      const course = choice && db.courses.find(c => c.id === choice.courseId);
+      if (!course || course.offeredBy === student.department) { skipped++; continue; }
+      if (!groups.has(course.id)) groups.set(course.id, []);
+      groups.get(course.id).push(student);
+    }
+    if (!groups.size) return done("error", skipped ? "The chosen preference is not available for those students." : "Choose a preference for at least one student first.");
+    let allocated = 0, unchanged = 0;
+    const notes = [];
+    for (const [courseId, list] of groups) {
+      const r = allocateToCourse(db, list, courseId, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
+      if (r.error) return done("error", r.error);
+      allocated += r.allocated; unchanged += r.unchanged;
+      if (r.full.length) notes.push(r.full.length + " not given because " + r.course.name + " is full (" + r.full.join(", ") + ")");
+      if (r.limited.length) notes.push(r.limited.length + " not given because your department has used its " + config.departmentQuota + " seats in " + r.course.name + " (" + r.limited.join(", ") + ")");
+    }
+    if (allocated) writeDb(db);
+    if (unchanged) notes.unshift(unchanged + " already had it");
+    if (skipped) notes.push(skipped + " had no valid course for that preference");
+    done(allocated ? "success" : "error",
+      (allocated ? allocated + " student" + (allocated === 1 ? "" : "s") + " allocated by preference." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
+  });
+
   // POST (not GET) so that recording the download in the audit log is saved safely.
   app.post("/staff/export", requireStaff, (req, res) => {
     const db = readDb(req);

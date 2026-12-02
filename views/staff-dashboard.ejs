@@ -102,7 +102,11 @@
   </form>
   <% } %>
   <% const byPrn = new Map(allocation ? allocation.students.map(s => [s.prn, s]) : []);
-     const showCurrent = allocation && !columns.includes("Allotted course"); %>
+     const showCurrent = allocation && !columns.includes("Allotted course");
+     const prefStart = columns.findIndex(c => /^Preference \d+$/.test(c));
+     const prefCount = columns.filter(c => /^Preference \d+$/.test(c)).length;
+     const radioMode = Boolean(allocation && prefCount);
+     const openCourse = id => allocation && allocation.courses.some(c => c.id === id); %>
   <div class="card">
     <% if (allocation && rows.length) { %>
     <div class="card-header bulk-bar">
@@ -120,6 +124,16 @@
       </form>
     </div>
     <% } %>
+    <% if (radioMode && rows.length) { %>
+    <div class="card-header bulk-bar">
+      <h2>Allocate by preference</h2>
+      <form method="post" action="/staff/allocation-by-preference" id="pref-form" data-pref-form class="allocate-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <span class="text-muted" data-pref-count>0 chosen</span>
+        <button class="btn btn-primary btn-sm" type="submit" disabled data-pref-button>Save</button>
+      </form>
+    </div>
+    <% } %>
     <div class="card-body flush">
       <% if (!rows.length) { %>
         <div class="empty">No students here yet. They will appear once the administrator adds them.</div>
@@ -130,11 +144,26 @@
             <% if (allocation) { %><th class="select-cell"><label><input type="checkbox" data-select-all aria-label="Select all shown students"> <span>Select</span></label></th><% } %>
             <th>Sl No</th><% columns.forEach(column => { %><th><%= column %></th><% }) %>
             <% if (allocation && showCurrent) { %><th>Current course</th><% } %>
-          </tr></thead>
+          </tr>
+          <% if (radioMode) { %>
+          <tr class="pref-bulk-row">
+            <td colspan="<%= prefStart + 1 + (allocation ? 1 : 0) %>" class="pref-bulk-label">
+              Set preference for
+              <select data-pref-scope aria-label="Which students the preference is applied to">
+                <option value="all">all</option>
+                <option value="unselected">unselected</option>
+              </select>
+            </td>
+            <% for (let n = 1; n <= prefCount; n++) { %><td class="pref-cell"><input type="radio" name="pref-bulk" value="<%= n %>" data-pref-bulk aria-label="Set everyone to preference <%= n %>"></td><% } %>
+            <% if (columns.length > prefStart + prefCount) { %><td colspan="<%= columns.length - prefStart - prefCount %>"></td><% } %>
+            <% if (allocation && showCurrent) { %><td></td><% } %>
+          </tr>
+          <% } %>
+          </thead>
           <tbody>
             <% rows.forEach((row, index) => { const a = byPrn.get(row[0]); %><tr data-search="<%= row[0] + ' | ' + row[1] %>">
               <% if (allocation) { %><td class="select-cell"><% if (a) { %><input type="checkbox" form="bulk-form" name="prns" value="<%= row[0] %>" data-first="<%= a.first %>" data-select-row aria-label="Select <%= row[1] %>"><% } else { %><span class="text-muted" title="Account is not active">—</span><% } %></td><% } %>
-              <td data-serial><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %>
+              <td data-serial><%= index + 1 %></td><% row.forEach((value, col) => { const n = col - prefStart + 1; const isPref = radioMode && col >= prefStart && col < prefStart + prefCount; const choice = isPref && a ? a.choices.find(c => c.rank === n) : null; %><td<%= isPref ? ' class=pref-cell' : '' %>><% if (isPref && a) { %><% if (choice && openCourse(choice.id)) { %><label class="pref-pick"><input type="radio" form="pref-form" name="pick_<%= row[0] %>" value="<%= n %>" data-pref-radio aria-label="Preference <%= n %> for <%= row[1] %>"> <span><% value.forEach((line, i) => { %><% if (i === 0) { %><strong><%= line %></strong><% } else { %><small><%= line %></small><% } %><% }) %></span></label><% } else if (Array.isArray(value) && value.length) { %><div class="text-muted"><%= value[0] %></div><small title="Not open to this department">not available</small><% } else { %>—<% } %><% } else if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %>
               <% if (allocation) { %>
               <% if (showCurrent) { %><td><% if (a && a.current) { %><strong><%= a.current.name %></strong><% } else { %><span class="text-muted">Not allocated</span><% } %></td><% } %>
               <% } %>

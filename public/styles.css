@@ -1401,3 +1401,13 @@ table.demand-matrix tr > th, table.demand-matrix tr > td { border-right:1px soli
 /* HOD preview: more students than seats you can use */
 .preview-over td { color:#b45309; font-weight:600; }
 [data-preview][hidden], tr[data-preview-course][hidden], tr[data-preview-none][hidden] { display:none !important; }
+
+/* Preference radio buttons (HOD allocation) */
+.pref-bulk-row td { background:#f4f7f5; border-bottom:1px solid #d5ddd6; }
+.pref-bulk-label { text-align:right; font-weight:600; white-space:nowrap; }
+.pref-bulk-label select { margin-left:8px; min-height:34px; padding:4px 8px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; font:inherit; font-size:13px; }
+.pref-cell { vertical-align:middle; }
+.pref-bulk-row .pref-cell { text-align:center; }
+.pref-pick { display:flex; align-items:flex-start; gap:8px; cursor:pointer; font:inherit; }
+.pref-pick input, .pref-bulk-row input[type=radio] { width:18px; height:18px; margin:2px 0 0; flex:none; }
+.pref-pick small { display:block; }
