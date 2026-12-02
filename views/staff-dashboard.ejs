@@ -65,6 +65,30 @@
     <% } %>
   </div>
 </div>
+
+<% if (allocation.courses.length && allocation.students.length) { %>
+<div class="card mb-md" data-preview hidden>
+  <div class="card-header"><h2>Preview of selected students</h2><span class="badge badge-gray" data-preview-count></span></div>
+  <div class="card-body flush">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Course (1st preference)</th><th>Selected students</th><th>Seats you can use</th></tr></thead>
+        <tbody>
+          <% allocation.courses.forEach(course => { const left = Math.max(0, course.capacity - course.used); const limit = course.highDemand ? Math.min(left, Math.max(0, course.quota - course.departmentUsed)) : left; %>
+          <tr data-preview-course="<%= course.id %>" data-limit="<%= limit %>" hidden>
+            <td><strong><%= course.name %></strong><% if (course.highDemand) { %> <span class="badge badge-warning">High demand</span><% } %></td>
+            <td data-preview-number>0</td>
+            <td><%= limit %><small class="text-muted"> (<%= left %> free<%= course.highDemand ? ", your department: " + course.departmentUsed + " / " + course.quota : "" %>)</small></td>
+          </tr>
+          <% }) %>
+          <tr data-preview-none hidden><td>No preference saved</td><td data-preview-number>0</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-muted text-sm" style="padding:10px 16px;margin:0;">Nothing is allocated until you press Save.</p>
+  </div>
+</div>
+<% } %>
 <% } %>
 
 <% if (!columns.length) { %>
@@ -88,11 +112,11 @@
         <span class="text-muted" data-selected-count>0 selected</span>
         <select name="courseId" aria-label="Course for the selected students" data-course-select>
           <option value="" selected>Select course</option>
+          <option value="__first">Their 1st preference (each student's own)</option>
           <option value="__none">Not allocated (remove course)</option>
           <% allocation.courses.forEach(course => { %><option value="<%= course.id %>"><%= course.name %> (<%= course.used %>/<%= course.capacity %>)<%= course.highDemand ? " · high demand: " + course.departmentUsed + "/" + course.quota + " yours" : "" %></option><% }) %>
         </select>
         <button class="btn btn-primary btn-sm" type="submit" disabled data-bulk-button data-needs-course>Save</button>
-        <button class="btn btn-secondary btn-sm" type="submit" disabled data-bulk-button formaction="/staff/allocation-first-preference" formnovalidate data-first-preference>Give 1st preference</button>
       </form>
     </div>
     <% } %>
@@ -109,7 +133,7 @@
           </tr></thead>
           <tbody>
             <% rows.forEach((row, index) => { const a = byPrn.get(row[0]); %><tr data-search="<%= row[0] + ' | ' + row[1] %>">
-              <% if (allocation) { %><td class="select-cell"><% if (a) { %><input type="checkbox" form="bulk-form" name="prns" value="<%= row[0] %>" data-select-row aria-label="Select <%= row[1] %>"><% } else { %><span class="text-muted" title="Account is not active">—</span><% } %></td><% } %>
+              <% if (allocation) { %><td class="select-cell"><% if (a) { %><input type="checkbox" form="bulk-form" name="prns" value="<%= row[0] %>" data-first="<%= a.first %>" data-select-row aria-label="Select <%= row[1] %>"><% } else { %><span class="text-muted" title="Account is not active">—</span><% } %></td><% } %>
               <td data-serial><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %>
               <% if (allocation) { %>
               <% if (showCurrent) { %><td><% if (a && a.current) { %><strong><%= a.current.name %></strong><% } else { %><span class="text-muted">Not allocated</span><% } %></td><% } %>

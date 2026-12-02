@@ -137,6 +137,25 @@ document.addEventListener('DOMContentLoaded', () => {
       const picked = boxes().filter(box => box.checked && shown(box)).length;
       const visible = boxes().filter(shown);
       label.textContent = picked + ' selected';
+      // Preview: how many of the ticked students have each course as their 1st preference
+      const preview = document.querySelector('[data-preview]');
+      if (preview) {
+        const counts = {}; let none = 0;
+        boxes().filter(box => box.checked && shown(box)).forEach(box => {
+          const id = box.getAttribute('data-first');
+          if (id) counts[id] = (counts[id] || 0) + 1; else none++;
+        });
+        preview.hidden = picked === 0;
+        preview.querySelector('[data-preview-count]').textContent = picked + ' selected';
+        preview.querySelectorAll('[data-preview-course]').forEach(row => {
+          const n = counts[row.getAttribute('data-preview-course')] || 0;
+          row.hidden = n === 0;
+          row.querySelector('[data-preview-number]').textContent = n;
+          row.classList.toggle('preview-over', n > Number(row.getAttribute('data-limit')));
+        });
+        const noneRow = preview.querySelector('[data-preview-none]');
+        noneRow.hidden = none === 0; noneRow.querySelector('[data-preview-number]').textContent = none;
+      }
       bulkForm.querySelectorAll('[data-bulk-button]').forEach(button => {
         button.disabled = picked === 0 || (button.hasAttribute('data-needs-course') && !courseSelect.value);
       });
@@ -157,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const picked = boxes().filter(box => box.checked && shown(box));
       if (!picked.length) { event.preventDefault(); return; }
       const many = picked.length + ' selected student' + (picked.length === 1 ? '' : 's');
-      const firstPreference = event.submitter && event.submitter.hasAttribute('data-first-preference');
+      const firstPreference = courseSelect.value === '__first';
       const text = firstPreference
         ? 'Give ' + many + ' their first preference as their course?'
         : (courseSelect.value === '__none'

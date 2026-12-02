@@ -1397,3 +1397,7 @@ table.demand-matrix tr > th, table.demand-matrix tr > td { border-right:1px soli
 .select-cell label { display:inline-flex; align-items:center; gap:6px; font:inherit; cursor:pointer; }
 .select-cell input { width:18px; height:18px; margin:0; }
 @media (max-width:700px) { .table-wrap table.stacked td.select-cell { width:auto; white-space:normal; } .bulk-bar form, .bulk-bar .btn { width:100%; } .bulk-bar .btn { justify-content:center; min-height:44px; } }
+
+/* HOD preview: more students than seats you can use */
+.preview-over td { color:#b45309; font-weight:600; }
+[data-preview][hidden], tr[data-preview-course][hidden], tr[data-preview-none][hidden] { display:none !important; }

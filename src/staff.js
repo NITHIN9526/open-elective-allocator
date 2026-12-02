@@ -11,7 +11,7 @@ const { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
 const PERMISSIONS = [
-  { key: "details", label: "Student details", hint: "CGPA and profile status (tutors also see mobile and email)" },
+  { key: "details", label: "Student details", hint: "CGPA (tutors also see mobile and email)" },
   { key: "preferences", label: "Course preferences", hint: "Each student's chosen courses in order" },
   { key: "allotments", label: "Allotment results", hint: "The course allotted to each student" },
   { key: "download", label: "Excel/CSV download", hint: "Download the data allowed above" },
@@ -89,8 +89,11 @@ function allocationPage(db, member) {
       if (course && course.offeredBy === member.department) {
         options.push({ id: course.id, name: course.name, capacity: course.capacity, used: seatsTaken(db, course.id, student.prn) });
       }
+      // The course they would get from "Their 1st preference": the best-ranked saved choice that is open to them.
+      const firstChoice = db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+        .sort((a, b) => a.rank - b.rank).find(p => courses.some(item => item.id === p.courseId));
       return {
-        prn: student.prn, name: student.name,
+        prn: student.prn, name: student.name, first: firstChoice ? firstChoice.courseId : "",
         cgpa: allowed.details ? student.cgpa : null,
         choices: !allowed.preferences ? [] : db.preferences.filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
           .sort((a, b) => a.rank - b.rank)
@@ -110,7 +113,7 @@ function staffTable(db, member) {
   const courseName = id => (db.courses.find(course => course.id === id) || {}).name || id || "";
   const columns = ["PRN", "Name"];
   const showContact = member.role !== "HOD"; // HODs don't see students' phone numbers or emails
-  if (allowed.details) columns.push("CGPA", ...(showContact ? ["Mobile", "Email"] : []), "Profile status");
+  if (allowed.details) columns.push("CGPA", ...(showContact ? ["Mobile", "Email"] : []));
   if (allowed.preferences) for (let i = 1; i <= config.maxPreferences; i++) columns.push("Preference " + i);
   if (allowed.allotments) columns.push("Allotted course");
   const rows = db.students
@@ -119,8 +122,7 @@ function staffTable(db, member) {
     .map(student => {
       const row = [student.prn, student.name];
       if (allowed.details) {
-        row.push(student.cgpa ?? "", ...(showContact ? [student.mobile || "", student.email || ""] : []),
-          student.profileCompleted ? "Completed" : "Incomplete");
+        row.push(student.cgpa ?? "", ...(showContact ? [student.mobile || "", student.email || ""] : []));
       }
       if (allowed.preferences) {
         // One cell per preference: course name, with the course code under it.
@@ -316,7 +318,7 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
   app.get("/staff/allocation", requireStaff, requireHodPermission("allocate"), (req, res) => res.redirect("/staff"));
 
   // Selected students get their first preference as their course.
-  app.post("/staff/allocation-first-preference", requireStaff, requireHodPermission("allocate"), (req, res) => {
+  const giveFirstPreferences = (req, res) => {
     const db = readDb(req);
     const member = req.staffMember;
     const done = (type, message) => { flash(req, type, message); res.redirect("/staff"); };
@@ -334,10 +336,13 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     if (r.limited.length) notes.push(r.limited.length + " not given because your department has used its " + config.departmentQuota + " seats in a high-demand course (" + r.limited.join(", ") + ")");
     const base = r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " allocated their first preference." : "No student was allocated.";
     done(r.allocated ? "success" : "error", base + (notes.length ? " " + notes.join("; ") + "." : ""));
-  });
+  };
+  app.post("/staff/allocation-first-preference", requireStaff, requireHodPermission("allocate"), giveFirstPreferences);
 
   // Selected students all get the chosen course.
   app.post("/staff/allocation-course", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    // "Their 1st preference" in the dropdown: each student gets their own first choice, still only on Save.
+    if (req.body.courseId === "__first") return giveFirstPreferences(req, res);
     const db = readDb(req);
     const member = req.staffMember;
     const done = (type, message) => { flash(req, type, message); res.redirect("/staff"); };
