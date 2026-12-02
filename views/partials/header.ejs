@@ -111,7 +111,6 @@
     <nav class="brand-nav">
       <a href="/staff" <%- currentPath === '/staff' ? 'aria-current="page"' : '' %>>Students</a>
       <% if (staffAccess && staffAccess.demand) { %><a href="/staff/courses" <%- currentPath === '/staff/courses' ? 'aria-current="page"' : '' %>>Course Selections</a><% } %>
-      <% if (staffAccess && staffAccess.allocate) { %><a href="/staff/allocation" <%- currentPath === '/staff/allocation' ? 'aria-current="page"' : '' %>>Allocate Courses</a><% } %>
       <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-logout">Sign out</button></form>
     </nav>
   </header>

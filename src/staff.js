@@ -7,7 +7,7 @@ const config = require("./config");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
-const { allocateManually, seatsTaken, holdsSeat } = require("./manualAllocation");
+const { allocateManually, allocateFirstPreferences, seatsTaken, holdsSeat } = require("./manualAllocation");
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
 const PERMISSIONS = [
@@ -295,9 +295,11 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     const member = req.staffMember;
     // The saved / not saved summary is only counts: always for an HOD, for a tutor only with the preferences permission.
     const saved = member.role === "HOD" || member.permissions.preferences ? savedSummary(db, member) : null;
+    // HODs who may allocate also get the course capacity and the allocation controls on this page.
+    const allocation = hodCan(member, "allocate") ? allocationPage(db, member) : null;
     res.render("staff-dashboard", {
       title: "Department students", member, roleName: ROLES[member.role], semester: config.semester, saved,
-      ...staffTable(db, member)
+      allocation, ...staffTable(db, member)
     });
   });
 
@@ -306,15 +308,33 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     res.render("staff-courses", { title: "Course selections", member, ...courseDemand(readDb(req), member) });
   });
 
-  app.get("/staff/allocation", requireStaff, requireHodPermission("allocate"), (req, res) => {
+  // Allocation now lives on the Students page.
+  app.get("/staff/allocation", requireStaff, requireHodPermission("allocate"), (req, res) => res.redirect("/staff"));
+
+  // Selected students get their first preference as their course.
+  app.post("/staff/allocation-first-preference", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const db = readDb(req);
     const member = req.staffMember;
-    res.render("staff-allocation", { title: "Allocate courses", member, ...allocationPage(readDb(req), member) });
+    const done = (type, message) => { flash(req, type, message); res.redirect("/staff"); };
+    const raw = req.body.prns;
+    const prns = new Set((Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(v => typeof v === "string"));
+    if (!prns.size) return done("error", "Tick at least one student first.");
+    const students = db.students.filter(s => prns.has(s.prn) && s.department === member.department && s.accountStatus === "ACTIVE");
+    if (!students.length) return done("error", "None of the selected students are in your department.");
+    const r = allocateFirstPreferences(db, students, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
+    if (r.allocated) writeDb(db);
+    const notes = [];
+    if (r.unchanged) notes.push(r.unchanged + " already had it");
+    if (r.noPreference) notes.push(r.noPreference + " had no valid preference saved");
+    if (r.full.length) notes.push(r.full.length + " not given because the course is full (" + r.full.map(x => x.prn).join(", ") + ")");
+    const base = r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " allocated their first preference." : "No student was allocated.";
+    done(r.allocated ? "success" : "error", base + (notes.length ? " " + notes.join("; ") + "." : ""));
   });
 
   app.post("/staff/allocation/:prn", requireStaff, requireHodPermission("allocate"), (req, res) => {
     const db = readDb(req);
     const member = req.staffMember;
-    const done = (type, message) => { flash(req, type, message); res.redirect("/staff/allocation"); };
+    const done = (type, message) => { flash(req, type, message); res.redirect("/staff"); };
     const student = db.students.find(s => s.prn === req.params.prn &&
       s.department === member.department && s.accountStatus === "ACTIVE");
     if (!student) return done("error", "Student not found in your department.");

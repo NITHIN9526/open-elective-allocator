@@ -2,6 +2,7 @@
 // so capacity checks, undo history and the audit log work the same way for both.
 const { rememberAllocation } = require("./allocationHistory");
 const { audit } = require("./store");
+const config = require("./config");
 
 const holdsSeat = row => ["PROPOSED", "APPROVED"].includes(row.status);
 
@@ -11,7 +12,7 @@ const seatsTaken = (db, courseId, exceptPrn) =>
 
 // An empty courseId marks the student as not allocated.
 // Returns { message }, or { error } without changing anything.
-function allocateManually(db, student, courseId, by, allocationStatus) {
+function allocateManually(db, student, courseId, by, allocationStatus, { remember = true } = {}) {
   let allotment = db.allotments.find(row => row.prn === student.prn);
   const previousCourseId = allotment ? allotment.courseId : null;
   const course = courseId ? db.courses.find(item => item.id === courseId) : null;
@@ -20,7 +21,7 @@ function allocateManually(db, student, courseId, by, allocationStatus) {
     return { error: course.name + " has reached its capacity (" + course.capacity + ")." };
   }
 
-  rememberAllocation(db, "Manual allocation for " + student.prn, by);
+  if (remember) rememberAllocation(db, "Manual allocation for " + student.prn, by);
   if (!allotment) {
     allotment = { prn: student.prn, tieFlag: false };
     db.allotments.push(allotment);
@@ -40,4 +41,33 @@ function allocateManually(db, student, courseId, by, allocationStatus) {
   };
 }
 
-module.exports = { allocateManually, seatsTaken, holdsSeat };
+// Gives each of the students their first preference (the saved preference with the lowest number
+// that is still a valid course from another department). Students with higher CGPA are served first
+// when seats run short. All changes make ONE undo step.
+// Returns { allocated, unchanged, noPreference, full: [{prn, course}] }.
+function allocateFirstPreferences(db, students, by, allocationStatus) {
+  const summary = { allocated: 0, unchanged: 0, noPreference: 0, full: [] };
+  const plan = [];
+  for (const student of students) {
+    const choice = db.preferences
+      .filter(p => p.prn === student.prn && p.rank <= config.maxPreferences)
+      .sort((a, b) => a.rank - b.rank)
+      .find(p => { const c = db.courses.find(item => item.id === p.courseId); return c && c.offeredBy !== student.department; });
+    if (!choice) { summary.noPreference++; continue; }
+    const row = db.allotments.find(item => item.prn === student.prn);
+    if (row && row.courseId === choice.courseId && row.status === "APPROVED") { summary.unchanged++; continue; }
+    plan.push({ student, courseId: choice.courseId });
+  }
+  if (!plan.length) return summary;
+  plan.sort((a, b) => (Number(b.student.cgpa) || 0) - (Number(a.student.cgpa) || 0) || a.student.prn.localeCompare(b.student.prn));
+  rememberAllocation(db, "First preference for " + plan.length + " student" + (plan.length === 1 ? "" : "s"), by);
+  for (const { student, courseId } of plan) {
+    const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false });
+    if (result.error) summary.full.push({ prn: student.prn, course: db.courses.find(c => c.id === courseId).name });
+    else summary.allocated++;
+  }
+  if (!summary.allocated) db.allocationHistory.pop(); // nothing changed, so nothing to undo
+  return summary;
+}
+
+module.exports = { allocateManually, allocateFirstPreferences, seatsTaken, holdsSeat };

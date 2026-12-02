@@ -27,7 +27,7 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 Object.assign(app.locals, require("./src/ui"));
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.urlencoded({ extended: true, limit: "20kb", parameterLimit: 200 }));
+app.use(express.urlencoded({ extended: true, limit: "64kb", parameterLimit: 1000, arrayLimit: 1000 }));
 app.use(express.static(path.join(__dirname, "public")));
 // Pages carry a per-session CSRF token, so they must never be reused from the browser cache
 // (Back button, restored tabs). Static assets above are unaffected.

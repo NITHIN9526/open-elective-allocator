@@ -4,7 +4,7 @@
   <div class="page-heading">
     <span class="eyebrow"><%= roleName.toUpperCase() %> PORTAL</span>
     <h1><%= departmentName(member.department) %></h1>
-    <p class="text-muted"><%= greeting() %>, <%= member.name %>. Here are your department's semester <%= semester %> students<%= staffAccess && staffAccess.allocate ? '.' : ' (view only).' %></p>
+    <p class="text-muted"><%= greeting() %>, <%= member.name %>. Here are your department's semester <%= semester %> students<%= allocation ? '.' : ' (view only).' %></p>
   </div>
   <% if (columns.length) { %>
   <div class="search-box">
@@ -43,6 +43,29 @@
 </div>
 <% } %>
 
+<% if (allocation) { %>
+<div class="card mb-md">
+  <div class="card-header"><h2>Course capacity</h2></div>
+  <div class="card-body">
+    <% if (!allocation.courses.length) { %>
+      <div class="empty">There are no courses from other departments yet.</div>
+    <% } else { %>
+    <div class="stats-row">
+      <% allocation.courses.forEach(course => { %>
+      <div class="stat-card">
+        <div class="stat-info">
+          <span class="stat-label"><%= course.name %></span>
+          <span class="stat-value"><%= course.used %> / <%= course.capacity %></span>
+          <span class="stat-sub"><%= Math.max(0, course.capacity - course.used) %> seats available</span>
+        </div>
+      </div>
+      <% }) %>
+    </div>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
 <% if (!columns.length) { %>
   <div class="card"><div class="card-body"><%= staffAccess && (staffAccess.demand || staffAccess.allocate) ? "The student list isn't turned on for your account. Use the links at the top for your other pages." : "You don't have access to any student data yet. Your administrator can turn it on for you." %></div></div>
 <% } else { %>
@@ -53,16 +76,52 @@
     <button class="btn btn-secondary" name="format" value="csv">Download CSV</button>
   </form>
   <% } %>
+  <% const byPrn = new Map(allocation ? allocation.students.map(s => [s.prn, s]) : []);
+     const showCurrent = allocation && !columns.includes("Allotted course"); %>
   <div class="card">
+    <% if (allocation && rows.length) { %>
+    <div class="card-header bulk-bar">
+      <h2>Allocate courses</h2>
+      <form method="post" action="/staff/allocation-first-preference" id="bulk-form" data-bulk-form>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <span class="text-muted" data-selected-count>0 selected</span>
+        <button class="btn btn-primary btn-sm" type="submit" disabled data-bulk-button>Give selected students their 1st preference</button>
+      </form>
+    </div>
+    <% } %>
     <div class="card-body flush">
       <% if (!rows.length) { %>
         <div class="empty">No students here yet. They will appear once the administrator adds them.</div>
       <% } else { %>
       <div class="table-wrap">
         <table id="staff-students">
-          <thead><tr><th>Sl No</th><% columns.forEach(column => { %><th><%= column %></th><% }) %></tr></thead>
+          <thead><tr>
+            <% if (allocation) { %><th class="select-cell"><label><input type="checkbox" data-select-all aria-label="Select all shown students"> <span>Select</span></label></th><% } %>
+            <th>Sl No</th><% columns.forEach(column => { %><th><%= column %></th><% }) %>
+            <% if (allocation) { %><% if (showCurrent) { %><th>Current course</th><% } %><th>Assign / Update course</th><% } %>
+          </tr></thead>
           <tbody>
-            <% rows.forEach((row, index) => { %><tr><td><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %></tr><% }) %>
+            <% rows.forEach((row, index) => { const a = byPrn.get(row[0]); %><tr data-search="<%= row[0] + ' | ' + row[1] %>">
+              <% if (allocation) { %><td class="select-cell"><% if (a) { %><input type="checkbox" form="bulk-form" name="prns" value="<%= row[0] %>" data-select-row aria-label="Select <%= row[1] %>"><% } else { %><span class="text-muted" title="Account is not active">—</span><% } %></td><% } %>
+              <td data-serial><%= index + 1 %></td><% row.forEach(value => { %><td><% if (Array.isArray(value)) { %><% if (!value.length) { %>—<% } %><% value.forEach((line, n) => { %><% if (n === 0) { %><div><strong><%= line %></strong></div><% } else { %><small><%= line %></small><% } %><% }) %><% } else { %><%= value === "" ? "—" : value %><% } %></td><% }) %>
+              <% if (allocation) { %>
+              <% if (showCurrent) { %><td><% if (a && a.current) { %><strong><%= a.current.name %></strong><% } else { %><span class="text-muted">Not allocated</span><% } %></td><% } %>
+              <td>
+                <% if (!a) { %><span class="text-muted">—</span><% } else { %>
+                <form class="allocate-form" method="post" action="/staff/allocation/<%= encodeURIComponent(a.prn) %>">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <select name="courseId" aria-label="Course for <%= a.name %>">
+                    <option value="">Not allocated</option>
+                    <% a.options.forEach(course => { %>
+                    <option value="<%= course.id %>" <%= a.current && a.current.id === course.id ? "selected" : "" %>><%= course.name %> (<%= course.used %>/<%= course.capacity %>)</option>
+                    <% }) %>
+                  </select>
+                  <button class="btn btn-primary btn-sm">Save</button>
+                </form>
+                <% } %>
+              </td>
+              <% } %>
+            </tr><% }) %>
           </tbody>
         </table>
       </div>
