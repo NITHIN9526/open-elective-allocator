@@ -4,5 +4,7 @@ module.exports = {
   maxPreferences: 3,
   defaultStudentPassword: "12345",
   defaultCourseCapacity: 65,
+  // When more students want a course than it has seats, each department may take at most this many seats in it.
+  departmentQuota: 10,
   sessionMaxAgeMs: 30 * 24 * 60 * 60 * 1000 // no short auto-logout; users stay signed in until they sign out
 };

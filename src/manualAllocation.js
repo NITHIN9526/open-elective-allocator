@@ -10,9 +10,26 @@ const holdsSeat = row => ["PROPOSED", "APPROVED"].includes(row.status);
 const seatsTaken = (db, courseId, exceptPrn) =>
   db.allotments.filter(row => row.prn !== exceptPrn && row.courseId === courseId && holdsSeat(row)).length;
 
+// Students from other departments who chose the course within their allowed preferences.
+const demandFor = (db, course) => {
+  const department = new Map(db.students.map(s => [s.prn, s.department]));
+  return new Set(db.preferences
+    .filter(p => p.courseId === course.id && p.rank <= config.maxPreferences && department.has(p.prn) && department.get(p.prn) !== course.offeredBy)
+    .map(p => p.prn)).size;
+};
+const highDemand = (db, course) => demandFor(db, course) > course.capacity;
+// Seats of a course held by one department's students (other than exceptPrn).
+const departmentSeats = (db, courseId, department, exceptPrn) => {
+  const students = new Map(db.students.map(s => [s.prn, s.department]));
+  return db.allotments.filter(row => row.prn !== exceptPrn && row.courseId === courseId && holdsSeat(row) && students.get(row.prn) === department).length;
+};
+// Tie-breaker: a course wanted by more students than it has seats is shared between departments.
+const quotaReached = (db, course, student) =>
+  highDemand(db, course) && departmentSeats(db, course.id, student.department, student.prn) >= config.departmentQuota;
+
 // An empty courseId marks the student as not allocated.
 // Returns { message }, or { error } without changing anything.
-function allocateManually(db, student, courseId, by, allocationStatus, { remember = true } = {}) {
+function allocateManually(db, student, courseId, by, allocationStatus, { remember = true, enforceQuota = false } = {}) {
   let allotment = db.allotments.find(row => row.prn === student.prn);
   const previousCourseId = allotment ? allotment.courseId : null;
   const course = courseId ? db.courses.find(item => item.id === courseId) : null;
@@ -21,6 +38,9 @@ function allocateManually(db, student, courseId, by, allocationStatus, { remembe
     return { error: course.name + " has reached its capacity (" + course.capacity + ")." };
   }
 
+  if (enforceQuota && course && quotaReached(db, course, student)) {
+    return { quota: true, error: "Your department has used its " + config.departmentQuota + " seats in " + course.name + ", which has more demand than seats." };
+  }
   if (remember) rememberAllocation(db, "Manual allocation for " + student.prn, by);
   if (!allotment) {
     allotment = { prn: student.prn, tieFlag: false };
@@ -46,7 +66,7 @@ function allocateManually(db, student, courseId, by, allocationStatus, { remembe
 // when seats run short. All changes make ONE undo step.
 // Returns { allocated, unchanged, noPreference, full: [{prn, course}] }.
 function allocateFirstPreferences(db, students, by, allocationStatus) {
-  const summary = { allocated: 0, unchanged: 0, noPreference: 0, full: [] };
+  const summary = { allocated: 0, unchanged: 0, noPreference: 0, full: [], limited: [] };
   const plan = [];
   for (const student of students) {
     const choice = db.preferences
@@ -62,8 +82,9 @@ function allocateFirstPreferences(db, students, by, allocationStatus) {
   plan.sort((a, b) => (Number(b.student.cgpa) || 0) - (Number(a.student.cgpa) || 0) || a.student.prn.localeCompare(b.student.prn));
   rememberAllocation(db, "First preference for " + plan.length + " student" + (plan.length === 1 ? "" : "s"), by);
   for (const { student, courseId } of plan) {
-    const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false });
-    if (result.error) summary.full.push({ prn: student.prn, course: db.courses.find(c => c.id === courseId).name });
+    const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false, enforceQuota: true });
+    if (result.quota) summary.limited.push(student.prn);
+    else if (result.error) summary.full.push({ prn: student.prn, course: db.courses.find(c => c.id === courseId).name });
     else summary.allocated++;
   }
   if (!summary.allocated) db.allocationHistory.pop(); // nothing changed, so nothing to undo
@@ -76,7 +97,7 @@ function allocateFirstPreferences(db, students, by, allocationStatus) {
 function allocateToCourse(db, students, courseId, by, allocationStatus) {
   const course = courseId ? db.courses.find(item => item.id === courseId) : null;
   if (courseId && !course) return { error: "Select a valid course." };
-  const summary = { allocated: 0, unchanged: 0, full: [], course };
+  const summary = { allocated: 0, unchanged: 0, full: [], limited: [], course };
   const plan = [];
   for (const student of students) {
     if (course && course.offeredBy === student.department) return { error: "Students can't be given a course from their own department." };
@@ -88,11 +109,12 @@ function allocateToCourse(db, students, courseId, by, allocationStatus) {
   plan.sort((a, b) => (Number(b.cgpa) || 0) - (Number(a.cgpa) || 0) || a.prn.localeCompare(b.prn));
   rememberAllocation(db, (course ? course.name + " for " : "Not allocated for ") + plan.length + " student" + (plan.length === 1 ? "" : "s"), by);
   for (const student of plan) {
-    const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false });
-    if (result.error) summary.full.push(student.prn); else summary.allocated++;
+    const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false, enforceQuota: true });
+    if (result.quota) summary.limited.push(student.prn);
+    else if (result.error) summary.full.push(student.prn); else summary.allocated++;
   }
   if (!summary.allocated) db.allocationHistory.pop();
   return summary;
 }
 
-module.exports = { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat };
+module.exports = { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats };

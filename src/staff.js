@@ -7,7 +7,7 @@ const config = require("./config");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
-const { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat } = require("./manualAllocation");
+const { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats } = require("./manualAllocation");
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
 const PERMISSIONS = [
@@ -73,7 +73,11 @@ function allocationPage(db, member) {
   const allowed = member.permissions || {};
   const courses = db.courses
     .filter(course => course.offeredBy !== member.department)
-    .map(course => ({ id: course.id, name: course.name, capacity: course.capacity, used: seatsTaken(db, course.id) }));
+    .map(course => ({
+      id: course.id, name: course.name, capacity: course.capacity, used: seatsTaken(db, course.id),
+      // High demand: more students chose it than it has seats, so each department gets a limited share.
+      highDemand: highDemand(db, course), departmentUsed: departmentSeats(db, course.id, member.department), quota: config.departmentQuota
+    }));
   const students = db.students
     .filter(student => student.department === member.department && student.accountStatus === "ACTIVE")
     .sort((a, b) => a.prn.localeCompare(b.prn))
@@ -327,6 +331,7 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     if (r.unchanged) notes.push(r.unchanged + " already had it");
     if (r.noPreference) notes.push(r.noPreference + " had no valid preference saved");
     if (r.full.length) notes.push(r.full.length + " not given because the course is full (" + r.full.map(x => x.prn).join(", ") + ")");
+    if (r.limited.length) notes.push(r.limited.length + " not given because your department has used its " + config.departmentQuota + " seats in a high-demand course (" + r.limited.join(", ") + ")");
     const base = r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " allocated their first preference." : "No student was allocated.";
     done(r.allocated ? "success" : "error", base + (notes.length ? " " + notes.join("; ") + "." : ""));
   });
@@ -351,6 +356,7 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     const notes = [];
     if (r.unchanged) notes.push(r.unchanged + " already had it");
     if (r.full.length) notes.push(r.full.length + " not given because the course is full (" + r.full.join(", ") + ")");
+    if (r.limited.length) notes.push(r.limited.length + " not given because your department has used its " + config.departmentQuota + " seats in this high-demand course (" + r.limited.join(", ") + ")");
     done(r.allocated ? "success" : "error",
       (r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " " + what + "." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
   });

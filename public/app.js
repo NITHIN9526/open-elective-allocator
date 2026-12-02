@@ -162,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'Give ' + many + ' their first preference as their course?'
         : (courseSelect.value === '__none'
           ? 'Remove the allocated course from ' + many + '?'
-          : 'Allocate ' + many + ' to "' + courseSelect.options[courseSelect.selectedIndex].text.replace(/ \(\d+\/\d+\)$/, '') + '"?');
+          : 'Allocate ' + many + ' to "' + courseSelect.options[courseSelect.selectedIndex].text.replace(/ \(\d+\/\d+\).*$/, '') + '"?');
       if (!window.confirm(text)) { event.preventDefault(); return; }
       // Rows hidden by a search are not sent
       boxes().filter(box => !shown(box)).forEach(box => { box.disabled = true; });

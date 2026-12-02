@@ -57,6 +57,7 @@
           <span class="stat-label"><%= course.name %></span>
           <span class="stat-value"><%= course.used %> / <%= course.capacity %></span>
           <span class="stat-sub"><%= Math.max(0, course.capacity - course.used) %> seats available</span>
+          <% if (course.highDemand) { %><span class="stat-sub"><span class="badge badge-warning">High demand</span> Your department: <%= course.departmentUsed %> / <%= course.quota %></span><% } %>
         </div>
       </div>
       <% }) %>
@@ -88,7 +89,7 @@
         <select name="courseId" aria-label="Course for the selected students" data-course-select>
           <option value="" selected>Select course</option>
           <option value="__none">Not allocated (remove course)</option>
-          <% allocation.courses.forEach(course => { %><option value="<%= course.id %>"><%= course.name %> (<%= course.used %>/<%= course.capacity %>)</option><% }) %>
+          <% allocation.courses.forEach(course => { %><option value="<%= course.id %>"><%= course.name %> (<%= course.used %>/<%= course.capacity %>)<%= course.highDemand ? " · high demand: " + course.departmentUsed + "/" + course.quota + " yours" : "" %></option><% }) %>
         </select>
         <button class="btn btn-primary btn-sm" type="submit" disabled data-bulk-button data-needs-course>Save</button>
         <button class="btn btn-secondary btn-sm" type="submit" disabled data-bulk-button formaction="/staff/allocation-first-preference" formnovalidate data-first-preference>Give 1st preference</button>
