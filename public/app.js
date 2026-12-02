@@ -203,10 +203,33 @@ document.addEventListener('DOMContentLoaded', () => {
       radios().filter(rowShown).forEach(r => { (byName[r.name] ||= []).push(r); });
       return Object.values(byName);
     };
+    const preview = document.querySelector('[data-pref-preview]');
+    const updatePreview = chosen => {
+      if (!preview) return;
+      const picks = {}; // courseId -> { added: n, names: [] }
+      radios().filter(r => r.checked && rowShown(r)).forEach(r => {
+        const entry = picks[r.getAttribute('data-course')] ||= { added: 0, names: [] };
+        entry.names.push(r.getAttribute('data-name'));
+        if (!r.hasAttribute('data-already')) entry.added++; // students already in the course take no new seat
+      });
+      preview.hidden = chosen === 0;
+      preview.querySelector('[data-pref-preview-count]').textContent = chosen + ' chosen';
+      preview.querySelectorAll('[data-pref-course]').forEach(row => {
+        const entry = picks[row.getAttribute('data-pref-course')];
+        row.hidden = !entry;
+        if (!entry) return;
+        const used = Number(row.getAttribute('data-used')), capacity = Number(row.getAttribute('data-capacity'));
+        row.querySelector('[data-pref-new]').textContent = entry.names.length;
+        row.querySelector('[data-pref-after]').textContent = (used + entry.added) + ' / ' + capacity;
+        row.querySelector('[data-pref-names]').textContent = entry.names.join(', ');
+        row.classList.toggle('preview-over', entry.added > Number(row.getAttribute('data-limit')));
+      });
+    };
     const refresh = () => {
       const chosen = students().filter(group => group.some(r => r.checked)).length;
       count.textContent = chosen + ' chosen';
       button.disabled = chosen === 0;
+      updatePreview(chosen);
     };
     document.querySelectorAll('input[data-pref-bulk]').forEach(bulk => bulk.addEventListener('change', () => {
       const onlyEmpty = scope.value === 'unselected';
