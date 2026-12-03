@@ -117,4 +117,28 @@ function allocateToCourse(db, students, courseId, by, allocationStatus) {
   return summary;
 }
 
-module.exports = { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats };
+// Each student gets their own course: plan = [{ student, courseId }] (an empty courseId means "not allocated").
+// Higher CGPA first when seats run short. All changes make ONE undo step.
+// Returns { allocated, unchanged, full: [prn], limited: [prn] }.
+function allocateByChoices(db, plan, by, allocationStatus) {
+  const summary = { allocated: 0, unchanged: 0, full: [], limited: [] };
+  const todo = [];
+  for (const item of plan) {
+    const row = db.allotments.find(r => r.prn === item.student.prn);
+    const same = row && (row.courseId || "") === item.courseId && (!item.courseId || row.status === "APPROVED");
+    if (same) summary.unchanged++; else todo.push(item);
+  }
+  if (!todo.length) return summary;
+  // Removals first so the seats they free can be used by others in the same save.
+  todo.sort((a, b) => (a.courseId ? 1 : 0) - (b.courseId ? 1 : 0) || (Number(b.student.cgpa) || 0) - (Number(a.student.cgpa) || 0) || a.student.prn.localeCompare(b.student.prn));
+  rememberAllocation(db, "Course choices saved for " + todo.length + " student" + (todo.length === 1 ? "" : "s"), by);
+  for (const { student, courseId } of todo) {
+    const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false, enforceQuota: true });
+    if (result.quota) summary.limited.push(student.prn);
+    else if (result.error) summary.full.push(student.prn); else summary.allocated++;
+  }
+  if (!summary.allocated) db.allocationHistory.pop();
+  return summary;
+}
+
+module.exports = { allocateByChoices, allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats };

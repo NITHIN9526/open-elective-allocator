@@ -28,9 +28,9 @@ function csrf(req, res, next) {
         !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
       // Sign-in forms: send the person to a fresh form instead of a dead end.
       const loginPath = req.originalUrl.split("?")[0];
-      if (loginPath === "/student/login" || loginPath === "/admin/login") {
+      if (loginPath === "/student/login" || loginPath === "/admin/login" || loginPath === "/staff/login") {
         req.session.flash = { type: "error", message: "Your page had expired. Please sign in again." };
-        return res.redirect(303, loginPath);
+        return res.redirect(303, loginPath === "/staff/login" ? "/admin/login" : loginPath);
       }
       return res.status(403).render("error", { title: "Request rejected", message: "The form security token was invalid. Reload the page (do not use the Back button) and try again." });
     }

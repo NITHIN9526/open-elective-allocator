@@ -69,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* --- On phones each table row is shown as a card, so cells need their column name --- */
   document.querySelectorAll('.table-wrap table').forEach(table => {
-    const labels = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+    const labels = Array.from(table.querySelectorAll('thead tr:first-child th')).map(th => th.textContent.trim());
     if (!labels.length) return;
     table.querySelectorAll('tbody tr').forEach(row => {
       Array.from(row.cells).forEach((cell, index) => {
@@ -125,131 +125,79 @@ document.addEventListener('DOMContentLoaded', () => {
     filterRows();
   });
 
-  /* --- HOD: tick students, pick a course (or 1st preference) and save --- */
+  /* --- HOD: one radio per student (Preference 1/2/3 or none), "set all" row, save together --- */
   const bulkForm = document.querySelector('[data-bulk-form]');
   if (bulkForm) {
-    const boxes = () => Array.from(document.querySelectorAll('input[data-select-row]'));
-    const shown = box => box.closest('tr').style.display !== 'none';
-    const selectAll = document.querySelector('input[data-select-all]');
-    const courseSelect = bulkForm.querySelector('[data-course-select]');
+    const radios = () => Array.from(document.querySelectorAll('input[type="radio"][name^="pick["]'));
+    const shown = radio => radio.closest('tr').style.display !== 'none';
     const label = bulkForm.querySelector('[data-selected-count]');
+    const saveButton = bulkForm.querySelector('[data-bulk-button]');
+    const preview = document.querySelector('[data-preview]');
     const refresh = () => {
-      const picked = boxes().filter(box => box.checked && shown(box)).length;
-      const visible = boxes().filter(shown);
-      label.textContent = picked + ' selected';
-      // Preview: how many of the ticked students have each course as their 1st preference
-      const preview = document.querySelector('[data-preview]');
-      if (preview) {
-        const counts = {}; let none = 0;
-        boxes().filter(box => box.checked && shown(box)).forEach(box => {
-          const id = box.getAttribute('data-first');
-          if (id) counts[id] = (counts[id] || 0) + 1; else none++;
-        });
-        preview.hidden = picked === 0;
-        preview.querySelector('[data-preview-count]').textContent = picked + ' selected';
-        preview.querySelectorAll('[data-preview-course]').forEach(row => {
-          const n = counts[row.getAttribute('data-preview-course')] || 0;
-          row.hidden = n === 0;
-          row.querySelector('[data-preview-number]').textContent = n;
-          row.classList.toggle('preview-over', n > Number(row.getAttribute('data-limit')));
-        });
-        const noneRow = preview.querySelector('[data-preview-none]');
-        noneRow.hidden = none === 0; noneRow.querySelector('[data-preview-number]').textContent = none;
-      }
-      bulkForm.querySelectorAll('[data-bulk-button]').forEach(button => {
-        button.disabled = picked === 0 || (button.hasAttribute('data-needs-course') && !courseSelect.value);
+      const chosen = radios().filter(radio => radio.checked && !radio.defaultChecked); // only changes not saved yet
+      label.textContent = chosen.length + ' chosen';
+      saveButton.disabled = chosen.length === 0;
+      if (!preview) return;
+      const counts = {}; let none = 0;
+      chosen.forEach(radio => { const id = radio.getAttribute('data-course'); if (id) counts[id] = (counts[id] || 0) + 1; else none++; });
+      preview.hidden = chosen.length === 0;
+      preview.querySelector('[data-preview-count]').textContent = chosen.length + ' chosen';
+      preview.querySelectorAll('[data-preview-course]').forEach(row => {
+        const n = counts[row.getAttribute('data-preview-course')] || 0;
+        row.hidden = n === 0;
+        row.querySelector('[data-preview-number]').textContent = n;
+        row.classList.toggle('preview-over', n > Number(row.getAttribute('data-limit')));
       });
-      if (selectAll) {
-        selectAll.checked = visible.length > 0 && visible.every(box => box.checked);
-        selectAll.indeterminate = !selectAll.checked && visible.some(box => box.checked);
-      }
+      const noneRow = preview.querySelector('[data-preview-none]');
+      noneRow.hidden = none === 0; noneRow.querySelector('[data-preview-number]').textContent = none;
     };
-    if (selectAll) selectAll.addEventListener('change', () => {
-      boxes().filter(shown).forEach(box => { box.checked = selectAll.checked; });
+    document.addEventListener('change', event => {
+      const target = event.target;
+      if (target.matches('[data-setall-scope]')) {
+        document.querySelectorAll('[data-setall-scope]').forEach(other => { other.value = target.value; });
+      } else if (target.matches('input[data-setall]')) {
+        // Same choice in both "set all" rows (table and phone)
+        document.querySelectorAll('input[data-setall]').forEach(other => { other.checked = other.value === target.value; });
+        // "unselected": leave students who already have a radio ticked (saved or chosen) as they are
+        const onlyEmpty = (target.closest('tr, fieldset').querySelector('[data-setall-scope]') || {}).value === 'unselected';
+        const ticked = new Set(radios().filter(radio => radio.checked).map(radio => radio.name));
+        radios().filter(shown).filter(radio => radio.value === target.value && !(onlyEmpty && ticked.has(radio.name))).forEach(radio => { radio.checked = true; });
+        refresh();
+      } else if (target.matches('input[name^="pick["]')) refresh();
+    });
+    bulkForm.querySelector('[data-clear]').addEventListener('click', () => {
+      radios().forEach(radio => { radio.checked = radio.defaultChecked; });
+      document.querySelectorAll('input[data-setall]').forEach(radio => { radio.checked = false; });
       refresh();
     });
-    document.addEventListener('change', event => { if (event.target.matches('input[data-select-row]')) refresh(); });
-    courseSelect.addEventListener('change', refresh);
-    // Searching changes which rows are shown
     document.querySelectorAll('[data-search-target]').forEach(input => input.addEventListener('input', refresh));
     bulkForm.addEventListener('submit', event => {
-      const picked = boxes().filter(box => box.checked && shown(box));
-      if (!picked.length) { event.preventDefault(); return; }
-      const many = picked.length + ' selected student' + (picked.length === 1 ? '' : 's');
-      const firstPreference = courseSelect.value === '__first';
-      const text = firstPreference
-        ? 'Give ' + many + ' their first preference as their course?'
-        : (courseSelect.value === '__none'
-          ? 'Remove the allocated course from ' + many + '?'
-          : 'Allocate ' + many + ' to "' + courseSelect.options[courseSelect.selectedIndex].text.replace(/ \(\d+\/\d+\).*$/, '') + '"?');
-      if (!window.confirm(text)) { event.preventDefault(); return; }
-      // Rows hidden by a search are not sent
-      boxes().filter(box => !shown(box)).forEach(box => { box.disabled = true; });
+      const n = radios().filter(radio => radio.checked && !radio.defaultChecked).length;
+      if (!n) { event.preventDefault(); return; }
+      if (!window.confirm('Save the chosen course for ' + n + ' student' + (n === 1 ? '' : 's') + '?')) { event.preventDefault(); return; }
+      // Students whose choice is already saved are not sent again
+      radios().filter(radio => radio.checked && radio.defaultChecked).forEach(radio => { radio.disabled = true; });
     });
-    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pageshow', () => { radios().forEach(radio => { radio.disabled = false; }); refresh(); });
     refresh();
   }
 
-  /* --- HOD: one radio per preference column, set for everyone at once or changed per student --- */
-  const prefForm = document.querySelector('[data-pref-form]');
-  if (prefForm) {
-    const radios = () => Array.from(document.querySelectorAll('input[data-pref-radio]'));
-    const rowShown = input => input.closest('tr').style.display !== 'none';
-    const scope = document.querySelector('[data-pref-scope]');
-    const count = prefForm.querySelector('[data-pref-count]');
-    const button = prefForm.querySelector('[data-pref-button]');
-    const students = () => {
-      const byName = {};
-      radios().filter(rowShown).forEach(r => { (byName[r.name] ||= []).push(r); });
-      return Object.values(byName);
-    };
-    const preview = document.querySelector('[data-pref-preview]');
-    const updatePreview = chosen => {
-      if (!preview) return;
-      const picks = {}; // courseId -> { added: n, names: [] }
-      radios().filter(r => r.checked && rowShown(r)).forEach(r => {
-        const entry = picks[r.getAttribute('data-course')] ||= { added: 0, names: [] };
-        entry.names.push(r.getAttribute('data-name'));
-        if (!r.hasAttribute('data-already')) entry.added++; // students already in the course take no new seat
-      });
-      preview.hidden = chosen === 0;
-      preview.querySelector('[data-pref-preview-count]').textContent = chosen + ' chosen';
-      preview.querySelectorAll('[data-pref-course]').forEach(row => {
-        const entry = picks[row.getAttribute('data-pref-course')];
-        row.hidden = !entry;
-        if (!entry) return;
-        const used = Number(row.getAttribute('data-used')), capacity = Number(row.getAttribute('data-capacity'));
-        row.querySelector('[data-pref-new]').textContent = entry.names.length;
-        row.querySelector('[data-pref-after]').textContent = (used + entry.added) + ' / ' + capacity;
-        row.querySelector('[data-pref-names]').textContent = entry.names.join(', ');
-        row.classList.toggle('preview-over', entry.added > Number(row.getAttribute('data-limit')));
-      });
-    };
-    const refresh = () => {
-      const chosen = students().filter(group => group.some(r => r.checked)).length;
-      count.textContent = chosen + ' chosen';
-      button.disabled = chosen === 0;
-      updatePreview(chosen);
-    };
-    document.querySelectorAll('input[data-pref-bulk]').forEach(bulk => bulk.addEventListener('change', () => {
-      const onlyEmpty = scope.value === 'unselected';
-      students().forEach(group => {
-        if (onlyEmpty && group.some(r => r.checked)) return;
-        const match = group.find(r => r.value === bulk.value);
-        if (match) match.checked = true; // students without that preference are left as they are
-      });
-      refresh();
-    }));
-    document.addEventListener('change', event => { if (event.target.matches('input[data-pref-radio]')) refresh(); });
-    document.querySelectorAll('[data-search-target]').forEach(input => input.addEventListener('input', refresh));
-    prefForm.addEventListener('submit', event => {
-      const picked = students().filter(group => group.some(r => r.checked)).length;
-      if (!picked) { event.preventDefault(); return; }
-      if (!window.confirm('Allocate ' + picked + ' student' + (picked === 1 ? '' : 's') + ' to the course of the preference chosen for each?')) { event.preventDefault(); return; }
-      // Rows hidden by a search are not sent
-      radios().filter(r => !rowShown(r)).forEach(r => { r.disabled = true; });
+  /* --- HOD allotment page: change a student's course, save the changed ones --- */
+  const allotmentForm = document.querySelector('[data-allotment-form]');
+  if (allotmentForm) {
+    const selects = () => Array.from(document.querySelectorAll('select[data-original]'));
+    const changed = () => selects().filter(select => select.value !== select.dataset.original);
+    const count = allotmentForm.querySelector('[data-changed-count]');
+    const save = allotmentForm.querySelector('[data-bulk-button]');
+    const refresh = () => { const n = changed().length; count.textContent = n + ' changed'; save.disabled = n === 0; selects().forEach(select => select.classList.toggle('is-changed', select.value !== select.dataset.original)); };
+    document.addEventListener('change', event => { if (event.target.matches('select[data-original]')) refresh(); });
+    allotmentForm.addEventListener('submit', event => {
+      const n = changed().length;
+      if (!n) { event.preventDefault(); return; }
+      if (!window.confirm('Save the new course for ' + n + ' student' + (n === 1 ? '' : 's') + '?')) { event.preventDefault(); return; }
+      selects().filter(select => select.value === select.dataset.original).forEach(select => { select.disabled = true; });
     });
-    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pageshow', () => { selects().forEach(select => { select.disabled = false; }); refresh(); });
     refresh();
   }
 

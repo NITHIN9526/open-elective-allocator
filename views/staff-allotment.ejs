@@ -1,0 +1,55 @@
+<%- include("partials/header", { title }) %>
+
+<div class="heading-row">
+  <div class="page-heading">
+    <span class="eyebrow">ALLOTMENT</span>
+    <h1><%= departmentName(member.department) %></h1>
+    <p class="text-muted">Each student's allotted course. Change a course in the list and press Save.</p>
+  </div>
+  <div class="search-box">
+    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+    <input type="text" placeholder="Search students..." data-search-target="allotment-table">
+  </div>
+</div>
+
+<div class="card">
+  <% if (allocation.students.length) { %>
+  <div class="card-header bulk-bar">
+    <h2>Students and their courses</h2>
+    <form method="post" action="/staff/allotment" id="allotment-form" data-allotment-form class="allocate-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <span class="text-muted" data-changed-count>0 changed</span>
+      <button class="btn btn-primary btn-sm" type="submit" disabled data-bulk-button>Save</button>
+    </form>
+  </div>
+  <% } %>
+  <div class="card-body flush">
+    <% if (!allocation.students.length) { %>
+      <div class="empty">No active students in your department yet.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table id="allotment-table">
+        <thead><tr><th>Sl No</th><th>PRN</th><th>Name</th><th>CGPA</th><th>Allotted course</th></tr></thead>
+        <tbody>
+          <% allocation.students.forEach((student, index) => { const now = student.current ? student.current.id : ""; %>
+          <tr data-search="<%= student.prn + ' | ' + student.name %>">
+            <td data-serial><%= index + 1 %></td>
+            <td><%= student.prn %></td>
+            <td><%= student.name %></td>
+            <td><%= student.cgpa === null || student.cgpa === undefined || student.cgpa === "" ? "—" : student.cgpa %></td>
+            <td>
+              <select class="allotment-select" form="allotment-form" name="course[<%= student.prn %>]" data-original="<%= now %>" aria-label="Course for <%= student.name %>">
+                <option value="">Not allocated</option>
+                <% student.options.forEach(option => { %><option value="<%= option.id %>"<%= option.id === now ? " selected" : "" %><%= option.used >= option.capacity && option.id !== now ? " disabled" : "" %>><%= option.name %> (<%= option.used %>/<%= option.capacity %><%= option.used >= option.capacity && option.id !== now ? ", full" : "" %>)</option><% }) %>
+              </select>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

@@ -1402,12 +1402,20 @@ table.demand-matrix tr > th, table.demand-matrix tr > td { border-right:1px soli
 .preview-over td { color:#b45309; font-weight:600; }
 [data-preview][hidden], tr[data-preview-course][hidden], tr[data-preview-none][hidden] { display:none !important; }
 
-/* Preference radio buttons (HOD allocation) */
-.pref-bulk-row td { background:#f4f7f5; border-bottom:1px solid #d5ddd6; }
-.pref-bulk-label { text-align:right; font-weight:600; white-space:nowrap; }
-.pref-bulk-label select { margin-left:8px; min-height:34px; padding:4px 8px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; font:inherit; font-size:13px; }
-.pref-cell { vertical-align:middle; }
-.pref-bulk-row .pref-cell { text-align:center; }
-.pref-pick { display:flex; align-items:flex-start; gap:8px; cursor:pointer; font:inherit; }
-.pref-pick input, .pref-bulk-row input[type=radio] { width:18px; height:18px; margin:2px 0 0; flex:none; }
-.pref-pick small { display:block; }
+/* HOD students page: radio per preference, like an attendance sheet */
+.setall-row th { background:#f4f7f4; text-align:center; font-weight:600; }
+.setall-row th.setall-label { text-align:right; }
+.pick-choice { display:flex; align-items:flex-start; gap:8px; cursor:pointer; font:inherit; }
+.pick-choice input, .setall-row input, .setall-mobile input { width:18px; height:18px; margin:2px 0 0; flex:none; cursor:pointer; }
+.pick-choice small { display:block; }
+.setall-row label { display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+.setall-mobile { display:none; border:0; padding:0; margin:0; }
+.setall-mobile legend { font-size:12px; color:#737d75; padding:0 0 4px; }
+.setall-mobile label { display:inline-flex; align-items:center; gap:6px; margin-right:12px; min-height:36px; }
+@media (max-width:700px) { .setall-mobile { display:block; width:100%; } .bulk-bar form .btn { width:100%; } }
+
+.saved-mark { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; background:#e3f3e1; color:#1d6b17; font-size:11px; font-style:normal; font-weight:700; vertical-align:middle; }
+.pick-choice.is-saved strong { color:#1d6b17; }
+td select.is-changed { border-color:#27ac1f; box-shadow:0 0 0 2px rgba(39,172,31,.18); }
+.allotment-select { min-width:240px; max-width:100%; }
+.setall-row select, .setall-mobile select { margin-left:6px; min-height:32px; padding:3px 8px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; font:inherit; font-size:13px; }

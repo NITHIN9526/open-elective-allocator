@@ -7,7 +7,7 @@ const config = require("./config");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
-const { allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats } = require("./manualAllocation");
+const { allocateByChoices, allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats } = require("./manualAllocation");
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
 const PERMISSIONS = [
@@ -99,6 +99,7 @@ function allocationPage(db, member) {
           .sort((a, b) => a.rank - b.rank)
           .map(p => ({ rank: p.rank, id: p.courseId, name: (db.courses.find(item => item.id === p.courseId) || {}).name || p.courseId })),
         current: course ? { id: course.id, name: course.name, status: allotment.status } : null,
+        marked: Boolean(allotment) && !course,
         options
       };
     });
@@ -172,10 +173,14 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     }
     const member = (readDb(req).staff || []).find(s => s.id === user.staffId);
     if (!member || !member.active || member.sessionVersion !== user.sessionVersion) {
-      return req.session.destroy(() => res.redirect("/staff/login"));
+      return req.session.destroy(() => res.redirect("/admin/login"));
     }
     req.staffMember = member;
-    res.locals.staffAccess = { demand: hodCan(member, "demand"), allocate: hodCan(member, "allocate") };
+    const department = (readDb(req).departments || []).find(d => d.code === member.department);
+    res.locals.staffAccess = {
+      demand: hodCan(member, "demand"), allocate: hodCan(member, "allocate"),
+      courseLabel: (department ? department.name : member.department) + " Courses"
+    };
     next();
   }
 
@@ -273,18 +278,19 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
   });
 
   // ---- HOD / tutor portal ----
-  app.get("/staff/login", (req, res) => res.render("staff-login", { title: "HOD / Tutor login", error: null }));
-
-  app.post("/staff/login", loginLimiter, async (req, res, next) => {
+  // HODs and tutors sign in on the same page as administrators (/admin/login). That page hands the
+  // credentials to this function when the username is not an administrator's.
+  app.locals.staffLogin = async (req, res, next) => {
+    const view = "admin-login", title = "Admin / HOD / Tutor login";
     try {
       const username = String(req.body.username || "").trim().toLowerCase();
       const password = String(req.body.password || "");
       const db = readDb(req);
       const member = (db.staff || []).find(s => s.username === username && s.active);
       if (!member || !password || !(await bcrypt.compare(password, member.passwordHash))) {
-        audit(db, username, "LOGIN_FAILED", "Invalid staff credentials");
+        audit(db, username, "LOGIN_FAILED", "Invalid credentials");
         writeDb(db);
-        return res.status(401).render("staff-login", { title: "HOD / Tutor login", error: "Invalid username or password." });
+        return res.status(401).render(view, { title, error: "Invalid username or password." });
       }
       audit(db, member.username, "LOGIN_SUCCESS", "Signed in through staff login");
       writeDb(db);
@@ -294,7 +300,10 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
         req.session.save(saveError => (saveError ? next(saveError) : res.redirect("/staff")));
       });
     } catch (err) { next(err); }
-  });
+  };
+  // The old HOD / tutor sign-in address still works.
+  app.get("/staff/login", (req, res) => res.redirect("/admin/login"));
+  app.post("/staff/login", (req, res) => res.redirect(307, "/admin/login"));
 
   app.get("/staff", requireStaff, (req, res) => {
     const db = readDb(req);
@@ -311,7 +320,7 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
 
   app.get("/staff/courses", requireStaff, requireHodPermission("demand"), (req, res) => {
     const member = req.staffMember;
-    res.render("staff-courses", { title: "Course selections", member, ...courseDemand(readDb(req), member) });
+    res.render("staff-courses", { title: res.locals.staffAccess.courseLabel, member, ...courseDemand(readDb(req), member) });
   });
 
   // Allocation now lives on the Students page.
@@ -366,38 +375,69 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
       (r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " " + what + "." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
   });
 
-  // Each student gets the course of the preference column picked for them (radio buttons on the Students page).
-  app.post("/staff/allocation-by-preference", requireStaff, requireHodPermission("allocate"), (req, res) => {
+  // Allotment: the department's students with their course, which the HOD can change one by one.
+  app.get("/staff/allotment", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const member = req.staffMember;
+    res.render("staff-allotment", { title: "Allotment", member, allocation: allocationPage(readDb(req), member) });
+  });
+
+  app.post("/staff/allotment", requireStaff, requireHodPermission("allocate"), (req, res) => {
     const db = readDb(req);
     const member = req.staffMember;
-    const done = (type, message) => { flash(req, type, message); res.redirect("/staff"); };
-    const students = db.students.filter(s => s.department === member.department && s.accountStatus === "ACTIVE");
-    const groups = new Map(); // courseId -> students
-    let skipped = 0;
-    for (const student of students) {
-      const rank = Number(req.body["pick_" + student.prn]);
-      if (!Number.isInteger(rank) || rank < 1 || rank > config.maxPreferences) continue;
-      const choice = db.preferences.find(p => p.prn === student.prn && p.rank === rank);
-      const course = choice && db.courses.find(c => c.id === choice.courseId);
-      if (!course || course.offeredBy === student.department) { skipped++; continue; }
-      if (!groups.has(course.id)) groups.set(course.id, []);
-      groups.get(course.id).push(student);
+    const done = (type, message) => { flash(req, type, message); res.redirect("/staff/allotment"); };
+    const chosen = req.body.course && typeof req.body.course === "object" && !Array.isArray(req.body.course) ? req.body.course : {};
+    const entries = Object.entries(chosen).filter(([, value]) => typeof value === "string");
+    if (!entries.length) return done("error", "Nothing was changed.");
+    const mine = new Map(db.students.filter(s => s.department === member.department && s.accountStatus === "ACTIVE").map(s => [s.prn, s]));
+    const plan = []; let invalid = 0;
+    for (const [prn, value] of entries) {
+      const student = mine.get(prn);
+      if (!student) continue;
+      const courseId = value.trim();
+      const course = courseId && db.courses.find(item => item.id === courseId);
+      if (courseId && (!course || course.offeredBy === student.department)) { invalid++; continue; }
+      plan.push({ student, courseId });
     }
-    if (!groups.size) return done("error", skipped ? "The chosen preference is not available for those students." : "Choose a preference for at least one student first.");
-    let allocated = 0, unchanged = 0;
+    if (!plan.length) return done("error", invalid ? "Those courses can't be given to those students." : "None of the selected students are in your department.");
+    const r = allocateByChoices(db, plan, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
+    if (r.allocated) writeDb(db);
     const notes = [];
-    for (const [courseId, list] of groups) {
-      const r = allocateToCourse(db, list, courseId, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
-      if (r.error) return done("error", r.error);
-      allocated += r.allocated; unchanged += r.unchanged;
-      if (r.full.length) notes.push(r.full.length + " not given because " + r.course.name + " is full (" + r.full.join(", ") + ")");
-      if (r.limited.length) notes.push(r.limited.length + " not given because your department has used its " + config.departmentQuota + " seats in " + r.course.name + " (" + r.limited.join(", ") + ")");
+    if (invalid) notes.push(invalid + " not valid");
+    if (r.full.length) notes.push(r.full.length + " not changed because the course is full (" + r.full.join(", ") + ")");
+    if (r.limited.length) notes.push(r.limited.length + " not changed because your department has used its " + config.departmentQuota + " seats in a high-demand course (" + r.limited.join(", ") + ")");
+    done(r.allocated ? "success" : "error",
+      (r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " updated." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
+  });
+
+  // One radio per student (Preference 1, 2, 3 or Not allocated): everything chosen is saved together.
+  app.post("/staff/allocation-choices", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const db = readDb(req);
+    const member = req.staffMember;
+    const done = (type, message) => { flash(req, type, message); res.redirect(type === "success" ? "/staff/allotment" : "/staff"); };
+    const pick = req.body.pick && typeof req.body.pick === "object" && !Array.isArray(req.body.pick) ? req.body.pick : {};
+    const entries = Object.entries(pick).filter(([, value]) => typeof value === "string");
+    if (!entries.length) return done("error", "Choose a preference for at least one student first.");
+    const mine = new Map(db.students.filter(s => s.department === member.department && s.accountStatus === "ACTIVE").map(s => [s.prn, s]));
+    const plan = []; let noPreference = 0;
+    for (const [prn, value] of entries) {
+      const student = mine.get(prn);
+      if (!student) continue;
+      if (value === "none") { plan.push({ student, courseId: "" }); continue; }
+      const rank = /^[1-9]$/.test(value) ? Number(value) : 0;
+      const preference = rank && rank <= config.maxPreferences ? db.preferences.find(p => p.prn === prn && p.rank === rank) : null;
+      const course = preference && db.courses.find(item => item.id === preference.courseId);
+      if (!course || course.offeredBy === student.department) { noPreference++; continue; }
+      plan.push({ student, courseId: course.id });
     }
-    if (allocated) writeDb(db);
-    if (unchanged) notes.unshift(unchanged + " already had it");
-    if (skipped) notes.push(skipped + " had no valid course for that preference");
-    done(allocated ? "success" : "error",
-      (allocated ? allocated + " student" + (allocated === 1 ? "" : "s") + " allocated by preference." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
+    if (!plan.length) return done("error", noPreference ? "None of the chosen preferences are saved for those students." : "None of the selected students are in your department.");
+    const r = allocateByChoices(db, plan, member.username + " (HOD)", "MANUAL_HOD_UPDATED");
+    if (r.allocated) writeDb(db);
+    const notes = [];
+    if (noPreference) notes.push(noPreference + " had no such preference saved");
+    if (r.full.length) notes.push(r.full.length + " not given because the course is full (" + r.full.join(", ") + ")");
+    if (r.limited.length) notes.push(r.limited.length + " not given because your department has used its " + config.departmentQuota + " seats in a high-demand course (" + r.limited.join(", ") + ")");
+    done(r.allocated ? "success" : "error",
+      (r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " saved." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
   });
 
   // POST (not GET) so that recording the download in the audit log is saved safely.

@@ -134,7 +134,7 @@ function authenticateAccount(req, res, next, accountType) {
   const normalizedId = isStudentLogin ? identifier.toUpperCase() : identifier.toLowerCase();
   const password = String(req.body.password || "");
   const view = isStudentLogin ? "student-login" : "admin-login";
-  const title = isStudentLogin ? "Student login" : "Admin login";
+  const title = isStudentLogin ? "Student login" : "Admin / HOD / Tutor login";
 
   if (!normalizedId || !password) {
     return res.status(400).render(view, { title, error: "Enter your username and password." });
@@ -147,6 +147,8 @@ function authenticateAccount(req, res, next, accountType) {
   const admin = !isStudentLogin
     ? db.admins.find(item => item.username.toLowerCase() === normalizedId && item.active)
     : null;
+  // The administrator sign-in page is shared with HODs and tutors: a username that is not an administrator's is checked as staff.
+  if (!isStudentLogin && !admin && app.locals.staffLogin) return app.locals.staffLogin(req, res, next);
   const account = student || admin;
 
   (async () => {
