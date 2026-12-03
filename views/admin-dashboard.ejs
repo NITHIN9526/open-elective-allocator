@@ -121,7 +121,6 @@
         </div>
         <div class="mt-md" style="display:grid;gap:10px;">
           <form method="post" action="/admin/preferences/toggle"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-secondary btn-full"><%- db.meta.preferencesOpen ? '<svg class="icon" aria-hidden="true"><use href="/icons.svg#lock"></use></svg> Close preferences' : '<svg class="icon" aria-hidden="true"><use href="/icons.svg#unlock"></use></svg> Reopen preferences' %></button></form>
-          <form method="post" action="/admin/allocation/run" onsubmit="return confirm('Generate provisional allotments? Existing results will be replaced.');"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-primary btn-full" <%= db.meta.preferencesOpen ? 'disabled' : '' %>><svg class="icon" aria-hidden="true"><use href="/icons.svg#zap"></use></svg> Run merit allocation</button></form>
           <%- include("partials/undo-allocation") %>
           <a class="btn btn-secondary btn-full" href="/admin/allotments"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg> Review allotments</a>
         </div>

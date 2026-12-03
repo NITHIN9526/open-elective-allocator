@@ -62,8 +62,7 @@ function allocateManually(db, student, courseId, by, allocationStatus, { remembe
 }
 
 // Gives each of the students their first preference (the saved preference with the lowest number
-// that is still a valid course from another department). Students with higher CGPA are served first
-// when seats run short. All changes make ONE undo step.
+// that is still a valid course from another department). When seats run short, students are served in PRN order (CGPA is not used). All changes make ONE undo step.
 // Returns { allocated, unchanged, noPreference, full: [{prn, course}] }.
 function allocateFirstPreferences(db, students, by, allocationStatus) {
   const summary = { allocated: 0, unchanged: 0, noPreference: 0, full: [], limited: [] };
@@ -79,7 +78,7 @@ function allocateFirstPreferences(db, students, by, allocationStatus) {
     plan.push({ student, courseId: choice.courseId });
   }
   if (!plan.length) return summary;
-  plan.sort((a, b) => (Number(b.student.cgpa) || 0) - (Number(a.student.cgpa) || 0) || a.student.prn.localeCompare(b.student.prn));
+  plan.sort((a, b) => a.student.prn.localeCompare(b.student.prn));
   rememberAllocation(db, "First preference for " + plan.length + " student" + (plan.length === 1 ? "" : "s"), by);
   for (const { student, courseId } of plan) {
     const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false, enforceQuota: true });
@@ -92,7 +91,7 @@ function allocateFirstPreferences(db, students, by, allocationStatus) {
 }
 
 // Gives every one of the students the same course (an empty courseId means "not allocated").
-// Higher CGPA first when seats run short. All changes make ONE undo step.
+// PRN order when seats run short (CGPA is not used). All changes make ONE undo step.
 // Returns { allocated, unchanged, full: [prn] } or { error }.
 function allocateToCourse(db, students, courseId, by, allocationStatus) {
   const course = courseId ? db.courses.find(item => item.id === courseId) : null;
@@ -106,7 +105,7 @@ function allocateToCourse(db, students, courseId, by, allocationStatus) {
     if (same) summary.unchanged++; else plan.push(student);
   }
   if (!plan.length) return summary;
-  plan.sort((a, b) => (Number(b.cgpa) || 0) - (Number(a.cgpa) || 0) || a.prn.localeCompare(b.prn));
+  plan.sort((a, b) => a.prn.localeCompare(b.prn));
   rememberAllocation(db, (course ? course.name + " for " : "Not allocated for ") + plan.length + " student" + (plan.length === 1 ? "" : "s"), by);
   for (const student of plan) {
     const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false, enforceQuota: true });
@@ -118,7 +117,7 @@ function allocateToCourse(db, students, courseId, by, allocationStatus) {
 }
 
 // Each student gets their own course: plan = [{ student, courseId }] (an empty courseId means "not allocated").
-// Higher CGPA first when seats run short. All changes make ONE undo step.
+// PRN order when seats run short (CGPA is not used). All changes make ONE undo step.
 // Returns { allocated, unchanged, full: [prn], limited: [prn] }.
 function allocateByChoices(db, plan, by, allocationStatus) {
   const summary = { allocated: 0, unchanged: 0, full: [], limited: [] };
@@ -130,7 +129,7 @@ function allocateByChoices(db, plan, by, allocationStatus) {
   }
   if (!todo.length) return summary;
   // Removals first so the seats they free can be used by others in the same save.
-  todo.sort((a, b) => (a.courseId ? 1 : 0) - (b.courseId ? 1 : 0) || (Number(b.student.cgpa) || 0) - (Number(a.student.cgpa) || 0) || a.student.prn.localeCompare(b.student.prn));
+  todo.sort((a, b) => (a.courseId ? 1 : 0) - (b.courseId ? 1 : 0) || a.student.prn.localeCompare(b.student.prn));
   rememberAllocation(db, "Course choices saved for " + todo.length + " student" + (todo.length === 1 ? "" : "s"), by);
   for (const { student, courseId } of todo) {
     const result = allocateManually(db, student, courseId, by, allocationStatus, { remember: false, enforceQuota: true });

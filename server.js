@@ -843,60 +843,6 @@ app.post("/admin/preferences/toggle", requireAdmin, (req, res) => {
   res.redirect("/admin");
 });
 
-app.post("/admin/allocation/run", requireAdmin, (req, res) => {
-  const db = readDb(req);
-  if (db.meta.preferencesOpen) { flash(req, "error", "Close preference submission before running allocation."); return res.redirect("/admin"); }
-  rememberAllocation(db, "Merit allocation run", req.session.user.username);
-  db.allotments = [];
-  const preferenceMap = new Map();
-  db.preferences.forEach(p => {
-    if (!preferenceMap.has(p.prn)) preferenceMap.set(p.prn, []);
-    preferenceMap.get(p.prn).push(p);
-  });
-  // Allocation priority: CGPA > 8.00 students are processed first.
-  // Within each group, higher CGPA wins; identical CGPA is resolved by PRN ascending.
-  const eligible = db.students
-    .filter(s => s.accountStatus === "ACTIVE" && preferenceMap.has(s.prn))
-    .sort((a, b) => {
-      const aCgpa = Number(a.cgpa) || 0;
-      const bCgpa = Number(b.cgpa) || 0;
-      const aPriorityGroup = aCgpa > 8 ? 0 : 1;
-      const bPriorityGroup = bCgpa > 8 ? 0 : 1;
-      return aPriorityGroup - bPriorityGroup ||
-        bCgpa - aCgpa ||
-        String(a.prn).localeCompare(String(b.prn));
-    });
-  const counts = Object.fromEntries(db.courses.map(c => [c.id, 0]));
-  const ties = [];
-  for (let i = 1; i < eligible.length; i++) {
-    if (Number(eligible[i].cgpa) === Number(eligible[i-1].cgpa)) {
-      ties.push({ cgpa: Number(eligible[i].cgpa), prns: [eligible[i-1].prn, eligible[i].prn] });
-    }
-  }
-  eligible.forEach(student => {
-    const prefs = preferenceMap.get(student.prn).sort((a,b) => a.rank-b.rank);
-    const chosen = prefs.find(p => {
-      const course = db.courses.find(c => c.id === p.courseId);
-      return p.rank <= config.maxPreferences && canChooseCourse(student, course) && counts[course.id] < course.capacity;
-    });
-    if (chosen) {
-      counts[chosen.courseId]++;
-      db.allotments.push({
-        prn: student.prn, courseId: chosen.courseId, cgpa: student.cgpa,
-        preferenceRank: chosen.rank, status: "PROPOSED", tieFlag: ties.some(t => t.prns.includes(student.prn)),
-        reviewedBy: null, reviewedAt: null
-      });
-    } else {
-      db.allotments.push({ prn: student.prn, courseId: null, cgpa: student.cgpa, preferenceRank: null, status: "UNALLOCATED", tieFlag: ties.some(t => t.prns.includes(student.prn)), reviewedBy: null, reviewedAt: null });
-    }
-  });
-  db.meta.allocationStatus = "PENDING_ADMIN_REVIEW";
-  audit(db, req.session.user.username, "ALLOCATION_RUN", `Generated ${db.allotments.length} provisional results`);
-  writeDb(db);
-  flash(req, "success", "Provisional allocation generated. Review ties and approve results.");
-  res.redirect("/admin/allotments");
-});
-
 app.post("/admin/allocation/undo", requireAdmin, (req, res) => {
   const db = readDb(req);
   const pages = ["/admin", "/admin/allotments", "/admin/manual-allocation"];
