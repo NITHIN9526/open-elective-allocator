@@ -1419,3 +1419,7 @@ table.demand-matrix tr > th, table.demand-matrix tr > td { border-right:1px soli
 td select.is-changed { border-color:#27ac1f; box-shadow:0 0 0 2px rgba(39,172,31,.18); }
 .allotment-select { min-width:240px; max-width:100%; }
 .setall-row select, .setall-mobile select { margin-left:6px; min-height:32px; padding:3px 8px; border:1px solid #d5ddd6; border-radius:7px; background:#fff; font:inherit; font-size:13px; }
+
+/* Pending count on the sidebar icon */
+.nav-badge-wrap { position:relative; }
+.nav-badge { position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#e5484d; color:#fff; font-size:10px; font-weight:700; line-height:17px; text-align:center; box-shadow:0 0 0 2px #14201a; box-sizing:border-box; }

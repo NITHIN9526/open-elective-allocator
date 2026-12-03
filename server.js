@@ -67,6 +67,9 @@ app.use((req, res, next) => {
     return department ? department.name : (code || "—");
   };
   res.locals.currentPath = req.path;
+  // Shown as a badge on the admin "Profile Update Requests" tab
+  res.locals.pendingProfileRequests = ["ADMIN", "SUPER_ADMIN"].includes(req.session.user && req.session.user.role)
+    ? (viewDb.profileRequests || []).filter(r => r.status === "PENDING").length : 0;
   res.locals.staffAccess = null; // filled in for HOD pages
   next();
 });

@@ -39,7 +39,7 @@
         <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#file"></use></svg></span> Import / Export
       </a>
       <a href="/admin/profile-requests" class="<%= currentPath.startsWith('/admin/profile-requests') ? 'active' : '' %>">
-        <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#mail"></use></svg></span> Profile Update Requests
+        <span class="nav-icon nav-badge-wrap"><svg class="icon" aria-hidden="true"><use href="/icons.svg#mail"></use></svg><% const pendingCount = typeof pendingProfileRequests === 'undefined' ? 0 : Number(pendingProfileRequests) || 0; if (pendingCount > 0) { %><span class="nav-badge" aria-label="<%= pendingCount %> pending requests"><%= pendingCount > 99 ? "99+" : pendingCount %></span><% } %></span> Profile Update Requests
       </a>
       <a href="/admin/courses" class="<%= currentPath === '/admin/courses' ? 'active' : '' %>">
         <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg></span> Courses
