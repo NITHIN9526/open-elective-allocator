@@ -176,10 +176,11 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
       return req.session.destroy(() => res.redirect("/admin/login"));
     }
     req.staffMember = member;
-    const department = (readDb(req).departments || []).find(d => d.code === member.department);
+    // The tab is named after the course(s) this department offers
+    const offered = (readDb(req).courses || []).filter(c => c.offeredBy === member.department).map(c => c.name);
     res.locals.staffAccess = {
       demand: hodCan(member, "demand"), allocate: hodCan(member, "allocate"),
-      courseLabel: (department ? department.name : member.department) + " Courses"
+      courseLabel: offered.length === 1 ? offered[0] : offered.length === 2 ? offered.join(" & ") : "Course Selections"
     };
     next();
   }
