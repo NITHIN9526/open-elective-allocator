@@ -31,9 +31,9 @@
   <div class="card-body flush">
     <p class="search-empty" data-search-empty="preference-table" role="status" hidden>No students match this search or department.</p>
     <div class="table-wrap">
-      <table id="preference-table" class="preference-table" data-pref-after="4">
+      <table id="preference-table" class="preference-table">
         <thead>
-          <tr><th class="serial">Sl No</th><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Preference <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
+          <tr><th class="serial">Sl No</th><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th data-pref-col="<%= i %>">Preference <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
         </thead>
         <tbody>
           <% rows.forEach((row, index) => { const s = row.student; const unlocked = s.preferencesUnlocked === true; const result = row.allotment; %>
@@ -42,8 +42,8 @@
             <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
             <td><%= departmentName(s.department) %></td>
-            <% row.choices.forEach(choice => { %>
-            <td><% if (choice) { %><%= choice.course ? choice.course.name : choice.courseId %><small><%= choice.courseId %></small><% } else { %><span class="text-muted">—</span><% } %></td>
+            <% row.choices.forEach((choice, ci) => { %>
+            <td data-pref-col="<%= ci + 1 %>"><% if (choice) { %><%= choice.course ? choice.course.name : choice.courseId %><small><%= choice.courseId %></small><% } else { %><span class="text-muted">—</span><% } %></td>
             <% }) %>
             <td>
               <% if (!result) { %>

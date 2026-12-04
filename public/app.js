@@ -155,7 +155,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const body = table.tBodies[0];
     Array.from(body.rows).forEach((row, i) => { row.dataset.order = i; });
     let prefColumn = false;
+    // A table that already has one column per preference (admin Preferences) shows only the chosen one
+    const prefCells = Array.from(table.querySelectorAll('[data-pref-col]'));
     const showPrefColumn = (number, rows) => {
+      if (prefCells.length) { prefColumn = true; prefCells.forEach(cell => { cell.hidden = Boolean(number) && cell.dataset.prefCol !== number; }); return; }
       const at = Number(table.dataset.prefAfter || 2);
       if (!prefColumn) {
         const head = table.tHead.rows[0];
