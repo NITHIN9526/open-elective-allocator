@@ -43,15 +43,33 @@
   </div></div>
 <% } else { %>
   <div class="card">
+    <div class="card-header">
+      <h2>Allotments (<span data-search-count="allotments-table"><%= rows.length %></span>)</h2>
+      <div class="table-filters">
+        <select class="department-filter" aria-label="Show one department" data-department-filter="allotments-table">
+          <option value="">All departments</option>
+          <% summary.departments.forEach(d => { %><option value="<%= d.code %>"><%= d.name %></option><% }) %>
+        </select>
+        <select class="department-filter" aria-label="Show one allotted course" data-course-filter="allotments-table">
+          <option value="">All allotted courses</option>
+          <% summary.rows.forEach(c => { %><option value="<%= c.id %>"><%= c.name %> (<%= c.offeredBy %>)</option><% }) %>
+          <option value="none">Not allocated</option>
+        </select>
+        <div class="search-box">
+          <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+          <input type="text" placeholder="Name or PRN..." data-search-target="allotments-table">
+        </div>
+      </div>
+    </div>
     <div class="card-body flush">
       <div class="table-wrap">
-        <table>
+        <table id="allotments-table">
           <thead>
             <tr><th>Student</th><th>CGPA</th><th>Preference</th><th>Proposed Course</th><th>Flags</th><th>Status / Action</th></tr>
           </thead>
           <tbody>
             <% rows.forEach(r => { %>
-            <tr>
+            <tr data-department="<%= r.student ? r.student.department : '' %>" data-course="<%= r.course ? r.course.id : 'none' %>" data-search="<%= (r.student ? r.student.name : '') + ' | ' + r.prn %>">
               <td>
                 <strong><%= r.student ? r.student.name : r.prn %></strong>
                 <small><%= r.prn %></small>
@@ -78,6 +96,7 @@
           </tbody>
         </table>
       </div>
+      <p class="search-empty" data-search-empty="allotments-table" role="status" hidden>No allotment matches those filters.</p>
     </div>
   </div>
 <% } %>

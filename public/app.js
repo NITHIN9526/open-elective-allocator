@@ -150,6 +150,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const department = document.querySelector(`[data-department-filter="${tableId}"]`);
     const count = document.querySelector(`[data-search-count="${tableId}"]`);
     const status = document.querySelector(`[data-status-filter="${tableId}"]`);
+    // Allotted-course dropdown (value "none" = not allocated)
+    const courseFilter = document.querySelector(`[data-course-filter="${tableId}"]`);
     // "Preference" dropdown: only students who saved that preference, grouped by the course they chose
     const pref = document.querySelector(`[data-preference-filter="${tableId}"]`);
     const body = table.tBodies[0];
@@ -188,6 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const code = department ? department.value : '';
       const prefs = status ? status.value : '';
       const number = pref ? pref.value : '';
+      const chosenCourse = courseFilter ? courseFilter.value : '';
       const allRows = Array.from(body.rows);
       if (pref) {
         if (number || prefColumn) showPrefColumn(number, allRows);
@@ -201,6 +204,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const match = (!q || tidy(row.dataset.search ?? row.textContent).includes(q)) &&
           (!code || row.dataset.department === code) &&
           (!prefs || row.dataset.prefs === prefs) &&
+          (!chosenCourse || row.dataset.course === chosenCourse) &&
           (!number || row.dataset['pref' + number]);
         row.style.display = match ? '' : 'none';
         if (match) shown++;
@@ -208,12 +212,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const serial = row.querySelector('[data-serial]');
         if (match && serial) serial.textContent = shown;
       });
-      if (emptyMessage) emptyMessage.hidden = (!q && !code && !prefs && !number) || shown > 0;
+      if (emptyMessage) emptyMessage.hidden = (!q && !code && !prefs && !number && !chosenCourse) || shown > 0;
       if (count) count.textContent = shown;
     };
     input.addEventListener('input', filterRows);
     if (status) status.addEventListener('change', filterRows);
     if (pref) pref.addEventListener('change', filterRows);
+    if (courseFilter) courseFilter.addEventListener('change', filterRows);
     if (department) department.addEventListener('change', () => {
       try { sessionStorage.setItem(memory, department.value); } catch (error) { /* storage unavailable */ }
       filterRows();
