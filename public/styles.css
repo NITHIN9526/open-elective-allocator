@@ -1425,7 +1425,10 @@ td select.is-changed { border-color:#27ac1f; box-shadow:0 0 0 2px rgba(39,172,31
 .nav-badge { position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#e5484d; color:#fff; font-size:10px; font-weight:700; line-height:17px; text-align:center; box-shadow:0 0 0 2px #14201a; box-sizing:border-box; }
 .final-panel { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
 .final-panel form { margin:0; }
+.final-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.final-actions form { display:flex; gap:8px; flex-wrap:wrap; }
 @media (max-width:700px) { .final-panel form, .final-panel .btn { width:100%; } }
+@media (max-width:700px) { .final-actions, .final-actions form { width:100%; } }
 tfoot th { background:#f4f7f4; }
 
 .pref-col[hidden] { display:none !important; }

@@ -23,14 +23,21 @@
         <span class="badge badge-success">Final submitted</span>
         <p class="text-muted text-sm" style="margin:6px 0 0;">Your students can see their courses. Submitted <%= new Date(submitted.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) %>. Changes you save now show to them straight away.</p>
       </div>
-      <form method="post" action="/staff/final-submit" data-final-form data-confirm="Hide the courses from your students again?">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="withdraw">
-        <button class="btn btn-secondary btn-sm" type="submit">Take back</button>
-      </form>
+      <div class="final-actions">
+        <form method="post" action="/staff/allotment-statement" data-statement-form>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-primary btn-sm" type="submit" name="format" value="xlsx">Download statement (Excel)</button>
+          <button class="btn btn-secondary btn-sm" type="submit" name="format" value="csv">CSV</button>
+        </form>
+        <form method="post" action="/staff/final-submit" data-final-form data-confirm="Hide the courses from your students again?">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="withdraw">
+          <button class="btn btn-secondary btn-sm" type="submit">Take back</button>
+        </form>
+      </div>
     <% } else { %>
       <div>
         <span class="badge badge-warning">Draft</span>
-        <p class="text-muted text-sm" style="margin:6px 0 0;">Students cannot see their courses yet. <%= haveCourse %> of <%= allocation.students.length %> students have a course. Press Final submit when you are done.</p>
+        <p class="text-muted text-sm" style="margin:6px 0 0;">Students cannot see their courses yet. <%= haveCourse %> of <%= allocation.students.length %> students have a course. Press Final submit when you are done. The allotment statement can be downloaded after that.</p>
       </div>
       <form method="post" action="/staff/final-submit" data-final-form data-confirm="Final submit: your students will see their courses (<%= haveCourse %> of <%= allocation.students.length %> have one). Continue?">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="submit">

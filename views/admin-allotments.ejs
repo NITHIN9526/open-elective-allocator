@@ -12,6 +12,27 @@
 
 <div class="card mb-md"><div class="card-body" style="max-width:520px;"><%- include("partials/undo-allocation") %></div></div>
 
+<% const finalDepts = summary.departments.filter(d => d.final); %>
+<div class="card mb-md">
+  <div class="card-header"><h2>Allotment statement</h2></div>
+  <div class="card-body">
+    <p class="text-muted text-sm" style="margin-top:0;">Roll No, PRN, name, department and allotted course (with the course's department code). Available for departments whose HOD has pressed Final submit<%= finalDepts.length ? " (" + finalDepts.length + " of " + summary.departments.length + " so far)" : "" %>.</p>
+    <% if (!finalDepts.length) { %>
+      <p class="text-muted" style="margin-bottom:0;">No department has been final-submitted yet.</p>
+    <% } else { %>
+      <form method="post" action="/admin/allotment-statement" class="final-actions" data-statement-form>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <select class="department-filter" name="department" aria-label="Department for the statement">
+          <option value="">All final-submitted departments</option>
+          <% finalDepts.forEach(d => { %><option value="<%= d.code %>"><%= d.name %></option><% }) %>
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit" name="format" value="xlsx">Download (Excel)</button>
+        <button class="btn btn-secondary btn-sm" type="submit" name="format" value="csv">CSV</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+
 <%- include("partials/course-pie", { summary, heading: "Seats by course and department" }) %>
 <%- include("partials/allotment-summary", { summary, heading: "Course-wise allotment by department" }) %>
 

@@ -8,6 +8,7 @@ const { allotmentSummary, finalStatus } = require("./allotmentSummary");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
+const { finalDepartments, statementRows, sendStatement } = require("./allotmentStatement");
 const { allocateByChoices, allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats } = require("./manualAllocation");
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
@@ -464,6 +465,36 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     if (r.limited.length) notes.push(r.limited.length + " not given because your department has used its " + config.departmentQuota + " seats in a high-demand course (" + r.limited.join(", ") + ")");
     done(r.allocated ? "success" : "error",
       (r.allocated ? r.allocated + " student" + (r.allocated === 1 ? "" : "s") + " saved." : "No student was changed.") + (notes.length ? " " + notes.join("; ") + "." : ""));
+  });
+
+  // ---- Allotment statement (Roll No, PRN, Name, Department, Allotted course) ----
+  // HOD: own department, only after Final submit. POST so the download is recorded in the audit log.
+  app.post("/staff/allotment-statement", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const db = readDb(req);
+    const member = req.staffMember;
+    if (!finalStatus(db, member.department)) {
+      flash(req, "error", "The statement can be downloaded after you press Final submit.");
+      return res.redirect("/staff/allotment");
+    }
+    const format = req.body.format === "csv" ? "csv" : "xlsx";
+    audit(db, member.username, "ALLOTMENT_STATEMENT_DOWNLOAD", member.department + " (" + format + ")");
+    writeDb(db);
+    sendStatement(res, statementRows(db, [member.department]), format, member.department);
+  });
+
+  // Administrator: every department that has been final-submitted, or one of them (department=CM).
+  app.post("/admin/allotment-statement", requireAdmin, (req, res) => {
+    const db = readDb(req);
+    const ready = finalDepartments(db);
+    const wanted = String(req.body.department || "").trim().toUpperCase();
+    const fail = message => { flash(req, "error", message); res.redirect("/admin/allotments"); };
+    if (!ready.length) return fail("No department has been final-submitted yet.");
+    if (wanted && !ready.includes(wanted)) return fail("That department has not been final-submitted yet.");
+    const format = req.body.format === "csv" ? "csv" : "xlsx";
+    const codes = wanted ? [wanted] : ready;
+    audit(db, req.session.user.username, "ALLOTMENT_STATEMENT_DOWNLOAD", (wanted || "all final-submitted departments") + " (" + format + ")");
+    writeDb(db);
+    sendStatement(res, statementRows(db, codes), format, wanted || "all");
   });
 
   // POST (not GET) so that recording the download in the audit log is saved safely.
