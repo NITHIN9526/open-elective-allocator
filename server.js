@@ -7,6 +7,7 @@ const rateLimit = require("express-rate-limit");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 const config = require("./src/config");
+const { allotmentSummary } = require("./src/allotmentSummary");
 const { attachDb, readDb, writeDb, audit, usePostgres } = require("./src/store");
 const { requireAuth, requireStudent, requireAdmin, csrf } = require("./src/middleware");
 const { rememberAllocation, lastChange, undoAllocation, renameCourseInHistory } = require("./src/allocationHistory");
@@ -440,7 +441,9 @@ app.get("/student", requireStudent, requireCompletedProfile, (req, res) => {
   const student = currentStudent(db, req);
   const prefs = validPreferences(db, student);
   const outdated = db.preferences.filter(p => p.prn === student.prn).length > prefs.length;
-  const allotment = db.allotments.find(a => a.prn === student.prn) || null;
+  // Students see their allotted course only after their HOD has pressed Final submit.
+  const published = Boolean(((db.meta && db.meta.finalSubmitted) || {})[student.department]);
+  const allotment = published ? db.allotments.find(a => a.prn === student.prn) || null : null;
   const allottedCourse = allotment && allotment.courseId ? db.courses.find(c => c.id === allotment.courseId) || null : null;
   const locked = preferencesLocked(db, student);
   const changeEnabled = !locked && Boolean(student.preferencesUnlocked);
@@ -908,7 +911,7 @@ app.get("/admin/allotments", requireAdmin, (req, res) => {
     student: db.students.find(s => s.prn === a.prn),
     course: db.courses.find(c => c.id === a.courseId) || null
   })).sort((a,b) => (b.cgpa || 0) - (a.cgpa || 0));
-  res.render("admin-allotments", { title: "Allotment review", rows, status: db.meta.allocationStatus, undo: lastChange(db) });
+  res.render("admin-allotments", { title: "Allotment review", summary: allotmentSummary(db), rows, status: db.meta.allocationStatus, undo: lastChange(db) });
 });
 
 app.post("/admin/allotments/:prn/approve", requireAdmin, (req, res) => {

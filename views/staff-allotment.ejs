@@ -12,6 +12,31 @@
   </div>
 </div>
 
+<% const haveCourse = allocation.students.filter(x => x.current).length; %>
+<div class="card mb-md">
+  <div class="card-body final-panel">
+    <% if (submitted) { %>
+      <div>
+        <span class="badge badge-success">Final submitted</span>
+        <p class="text-muted text-sm" style="margin:6px 0 0;">Your students can see their courses. Submitted <%= new Date(submitted.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) %>. Changes you save now show to them straight away.</p>
+      </div>
+      <form method="post" action="/staff/final-submit" data-final-form data-confirm="Hide the courses from your students again?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="withdraw">
+        <button class="btn btn-secondary btn-sm" type="submit">Take back</button>
+      </form>
+    <% } else { %>
+      <div>
+        <span class="badge badge-warning">Draft</span>
+        <p class="text-muted text-sm" style="margin:6px 0 0;">Students cannot see their courses yet. <%= haveCourse %> of <%= allocation.students.length %> students have a course. Press Final submit when you are done.</p>
+      </div>
+      <form method="post" action="/staff/final-submit" data-final-form data-confirm="Final submit: your students will see their courses (<%= haveCourse %> of <%= allocation.students.length %> have one). Continue?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="submit">
+        <button class="btn btn-primary btn-sm" type="submit">Final submit</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+
 <div class="card">
   <% if (allocation.students.length) { %>
   <div class="card-header bulk-bar">

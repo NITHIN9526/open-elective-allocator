@@ -1,0 +1,35 @@
+<div class="card mb-md" style="margin-top:20px">
+  <div class="card-header">
+    <h2><%= heading %></h2>
+    <span class="badge badge-warning">Draft total: <%= summary.totals.draft %></span>
+  </div>
+  <div class="card-body flush">
+    <p class="text-muted text-sm" style="padding:10px 16px 0;margin:0;"><strong>Draft</strong> = the department's HOD has not pressed Final submit, so students cannot see these yet. <strong>Final</strong> = already shown to students.</p>
+    <% if (!summary.rows.length) { %>
+      <div class="empty">No courses yet.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Course</th><th>Offered by</th>
+            <% summary.departments.forEach(d => { %><th><%= d.code %><br><span class="badge <%= d.final ? 'badge-success' : 'badge-warning' %>" title="<%= d.name %>"><%= d.final ? 'Final' : 'Draft' %></span></th><% }) %>
+            <th>Draft</th><th>Final</th><th>Total</th><th>Seats</th><th>Left</th></tr>
+        </thead>
+        <tbody>
+          <% summary.rows.forEach(r => { %>
+          <tr>
+            <td><strong><%= r.name %></strong><small><%= r.id %></small></td>
+            <td><%= departmentName(r.offeredBy) %></td>
+            <% r.counts.forEach(n => { %><td><%= n || "—" %></td><% }) %>
+            <td><strong><%= r.draft %></strong></td><td><%= r.final %></td><td><strong><%= r.total %></strong></td><td><%= r.capacity %></td><td><%= r.left %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+        <% if (summary.rows.length > 1) { %>
+        <tfoot><tr><th colspan="2">Total</th><% summary.totals.counts.forEach(n => { %><th><%= n %></th><% }) %><th><%= summary.totals.draft %></th><th><%= summary.totals.final %></th><th><%= summary.totals.total %></th><th></th><th></th></tr></tfoot>
+        <% } %>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>

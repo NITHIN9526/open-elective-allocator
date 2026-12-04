@@ -182,6 +182,10 @@ document.addEventListener('DOMContentLoaded', () => {
     refresh();
   }
 
+  document.querySelectorAll('[data-final-form]').forEach(form => form.addEventListener('submit', event => {
+    if (!window.confirm(form.getAttribute('data-confirm'))) event.preventDefault();
+  }));
+
   /* --- HOD allotment page: change a student's course, save the changed ones --- */
   const allotmentForm = document.querySelector('[data-allotment-form]');
   if (allotmentForm) {

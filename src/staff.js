@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const XLSX = require("xlsx");
 const config = require("./config");
+const { allotmentSummary, finalStatus } = require("./allotmentSummary");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
@@ -321,7 +322,8 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
 
   app.get("/staff/courses", requireStaff, requireHodPermission("demand"), (req, res) => {
     const member = req.staffMember;
-    res.render("staff-courses", { title: res.locals.staffAccess.courseLabel, member, ...courseDemand(readDb(req), member) });
+    const db = readDb(req);
+    res.render("staff-courses", { title: res.locals.staffAccess.courseLabel, member, ...courseDemand(db, member), summary: allotmentSummary(db, member.department) });
   });
 
   // Allocation now lives on the Students page.
@@ -379,7 +381,30 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
   // Allotment: the department's students with their course, which the HOD can change one by one.
   app.get("/staff/allotment", requireStaff, requireHodPermission("allocate"), (req, res) => {
     const member = req.staffMember;
-    res.render("staff-allotment", { title: "Allotment", member, allocation: allocationPage(readDb(req), member) });
+    const db = readDb(req);
+    res.render("staff-allotment", { title: "Allotment", member, allocation: allocationPage(db, member), submitted: finalStatus(db, member.department) });
+  });
+
+  // Final submit: only after this can the department's students see their allotted course.
+  app.post("/staff/final-submit", requireStaff, requireHodPermission("allocate"), (req, res) => {
+    const db = readDb(req);
+    const member = req.staffMember;
+    db.meta.finalSubmitted ||= {};
+    if (req.body.action === "withdraw") {
+      if (!finalStatus(db, member.department)) { flash(req, "error", "The allotment has not been submitted."); return res.redirect("/staff/allotment"); }
+      delete db.meta.finalSubmitted[member.department];
+      audit(db, member.username, "ALLOTMENT_FINAL_WITHDRAWN", "Hid allotments from " + member.department + " students");
+      writeDb(db);
+      flash(req, "success", "Taken back. Your students can no longer see their courses.");
+      return res.redirect("/staff/allotment");
+    }
+    const students = db.students.filter(s => s.department === member.department && s.accountStatus === "ACTIVE");
+    const withCourse = students.filter(s => db.allotments.some(a => a.prn === s.prn && a.courseId && ["PROPOSED", "APPROVED"].includes(a.status))).length;
+    db.meta.finalSubmitted[member.department] = { at: new Date().toISOString(), by: member.username };
+    audit(db, member.username, "ALLOTMENT_FINAL_SUBMITTED", "Showed allotments to " + member.department + " students (" + withCourse + " of " + students.length + " have a course)");
+    writeDb(db);
+    flash(req, "success", "Final submit done. Your students can now see their courses (" + withCourse + " of " + students.length + " have one).");
+    res.redirect("/staff/allotment");
   });
 
   app.post("/staff/allotment", requireStaff, requireHodPermission("allocate"), (req, res) => {
