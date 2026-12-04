@@ -70,7 +70,29 @@
             <td>
               <select class="allotment-select" form="allotment-form" name="course[<%= student.prn %>]" data-original="<%= now %>" aria-label="Course for <%= student.name %>">
                 <option value="">Not allocated</option>
-                <% student.options.forEach(option => { %><option value="<%= option.id %>"<%= option.id === now ? " selected" : "" %><%= option.used >= option.capacity && option.id !== now ? " disabled" : "" %>><%= option.name %> (<%= option.used %>/<%= option.capacity %><%= option.used >= option.capacity && option.id !== now ? ", full" : "" %>)</option><% }) %>
+                <%
+                  const renderOption = (option, label) => {
+                    const full = option.used >= option.capacity && option.id !== now;
+                    return '<option value="' + option.id + '"' + (option.id === now ? ' selected' : '') + (full ? ' disabled' : '') + '>' + label + ' (' + option.used + '/' + option.capacity + (full ? ', full' : '') + ')</option>';
+                  };
+                  const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : Math.min(n % 10, 4) % 4] || "th");
+                  // The student's saved preferences (in rank order) that this department may allot.
+                  const preferred = allocation.showChoices
+                    ? student.choices.map(ch => ({ ch, option: student.options.find(o => o.id === ch.id) })).filter(x => x.option)
+                    : [];
+                  const preferredIds = new Set(preferred.map(x => x.option.id));
+                  const others = student.options.filter(o => !preferredIds.has(o.id));
+                %>
+                <% if (preferred.length) { %>
+                <optgroup label="Student's preferences">
+                  <% preferred.forEach(x => { %><%- renderOption(x.option, ordinal(x.ch.rank) + ": " + x.option.name.replace(/&/g,"&amp;").replace(/</g,"&lt;")) %><% }) %>
+                </optgroup>
+                <optgroup label="Other courses">
+                  <% others.forEach(option => { %><%- renderOption(option, option.name.replace(/&/g,"&amp;").replace(/</g,"&lt;")) %><% }) %>
+                </optgroup>
+                <% } else { %>
+                  <% student.options.forEach(option => { %><%- renderOption(option, option.name.replace(/&/g,"&amp;").replace(/</g,"&lt;")) %><% }) %>
+                <% } %>
               </select>
             </td>
           </tr>
