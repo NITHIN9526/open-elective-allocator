@@ -176,6 +176,13 @@ document.addEventListener('DOMContentLoaded', () => {
       try { department.value = sessionStorage.getItem(memory) || ''; } catch (error) { /* storage unavailable */ }
       if (department.selectedIndex < 0) department.value = '';
     }
+    // A filter marked data-remember keeps its choice after the page reloads (e.g. after Save on the HOD allotment page)
+    const statusMemory = `status:${tableId}`;
+    if (status && status.hasAttribute('data-remember')) {
+      try { status.value = sessionStorage.getItem(statusMemory) || ''; } catch (error) { /* storage unavailable */ }
+      if (status.selectedIndex < 0) status.value = '';
+      status.addEventListener('change', () => { try { sessionStorage.setItem(statusMemory, status.value); } catch (error) { /* storage unavailable */ } });
+    }
     const filterRows = () => {
       const q = tidy(input.value);
       const code = department ? department.value : '';

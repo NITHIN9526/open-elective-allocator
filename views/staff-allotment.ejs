@@ -1,4 +1,5 @@
 <%- include("partials/header", { title }) %>
+<% const allottedNow = allocation.students.filter(x => x.current).length, notAllottedNow = allocation.students.length - allottedNow; %>
 
 <div class="heading-row">
   <div class="page-heading">
@@ -8,6 +9,11 @@
   </div>
   <div class="table-filters">
     <% if (allocation.showChoices) { %><%- include("partials/pref-filter", { tableId: "allotment-table", config }) %><% } %>
+    <select class="department-filter" aria-label="Show students by allotment" data-status-filter="allotment-table" data-remember>
+      <option value="">All students</option>
+      <option value="not-allocated">Not allocated (<%= notAllottedNow %>)</option>
+      <option value="allocated">Allocated (<%= allottedNow %>)</option>
+    </select>
     <div class="search-box">
       <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
       <input type="text" placeholder="Search students..." data-search-target="allotment-table">
@@ -52,7 +58,7 @@
 <div class="card">
   <% if (allocation.students.length) { %>
   <div class="card-header bulk-bar">
-    <h2>Students and their courses</h2>
+    <h2>Students and their courses (<span data-search-count="allotment-table"><%= allocation.students.length %></span>)</h2>
     <form method="post" action="/staff/allotment" id="allotment-form" data-allotment-form class="allocate-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <span class="text-muted" data-changed-count>0 changed</span>
@@ -69,7 +75,7 @@
         <thead><tr><th>Sl No</th><th>PRN</th><th>Name</th><th>CGPA</th><th>Allotted course</th></tr></thead>
         <tbody>
           <% allocation.students.forEach((student, index) => { const now = student.current ? student.current.id : ""; %>
-          <% const pn = n => { const c = student.choices.find(x => x.rank === n); return c ? c.name : ''; }; %><tr data-pref1="<%= pn(1) %>" data-pref2="<%= pn(2) %>" data-pref3="<%= pn(3) %>" data-search="<%= student.prn + ' | ' + student.name %>">
+          <% const pn = n => { const c = student.choices.find(x => x.rank === n); return c ? c.name : ''; }; %><tr data-prefs="<%= now ? 'allocated' : 'not-allocated' %>" data-pref1="<%= pn(1) %>" data-pref2="<%= pn(2) %>" data-pref3="<%= pn(3) %>" data-search="<%= student.prn + ' | ' + student.name %>">
             <td data-serial><%= index + 1 %></td>
             <td><%= student.prn %></td>
             <td><%= student.name %></td>
@@ -107,6 +113,7 @@
         </tbody>
       </table>
     </div>
+    <p class="search-empty" data-search-empty="allotment-table" role="status" hidden>No student matches this filter or search.</p>
     <% } %>
   </div>
 </div>
