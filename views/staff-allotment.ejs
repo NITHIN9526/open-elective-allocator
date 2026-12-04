@@ -6,9 +6,12 @@
     <h1><%= departmentName(member.department) %></h1>
     <p class="text-muted">Each student's allotted course. Change a course in the list and press Save.</p>
   </div>
-  <div class="search-box">
-    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
-    <input type="text" placeholder="Search students..." data-search-target="allotment-table">
+  <div class="table-filters">
+    <% if (allocation.showChoices) { %><%- include("partials/pref-filter", { tableId: "allotment-table", config }) %><% } %>
+    <div class="search-box">
+      <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+      <input type="text" placeholder="Search students..." data-search-target="allotment-table">
+    </div>
   </div>
 </div>
 
@@ -37,6 +40,8 @@
   </div>
 </div>
 
+<%- include("partials/course-demand", { demand }) %>
+
 <div class="card">
   <% if (allocation.students.length) { %>
   <div class="card-header bulk-bar">
@@ -53,11 +58,11 @@
       <div class="empty">No active students in your department yet.</div>
     <% } else { %>
     <div class="table-wrap">
-      <table id="allotment-table">
+      <table id="allotment-table" data-pref-after="3">
         <thead><tr><th>Sl No</th><th>PRN</th><th>Name</th><th>CGPA</th><th>Allotted course</th></tr></thead>
         <tbody>
           <% allocation.students.forEach((student, index) => { const now = student.current ? student.current.id : ""; %>
-          <tr data-search="<%= student.prn + ' | ' + student.name %>">
+          <% const pn = n => { const c = student.choices.find(x => x.rank === n); return c ? c.name : ''; }; %><tr data-pref1="<%= pn(1) %>" data-pref2="<%= pn(2) %>" data-pref3="<%= pn(3) %>" data-search="<%= student.prn + ' | ' + student.name %>">
             <td data-serial><%= index + 1 %></td>
             <td><%= student.prn %></td>
             <td><%= student.name %></td>

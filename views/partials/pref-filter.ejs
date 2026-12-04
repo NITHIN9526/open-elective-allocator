@@ -1,0 +1,4 @@
+<select class="department-filter" aria-label="Show students by preference" data-preference-filter="<%= tableId %>">
+  <option value="">All preferences</option>
+  <% for (let i = 1; i <= config.maxPreferences; i++) { %><option value="<%= i %>">Preference <%= i %></option><% } %>
+</select>

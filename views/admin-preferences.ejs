@@ -17,6 +17,7 @@
   <div class="card-header">
     <h2>Students (<span data-search-count="preference-table"><%= rows.length %></span>)</h2>
     <div class="table-filters">
+      <%- include("partials/pref-filter", { tableId: "preference-table", config }) %>
       <select class="department-filter" aria-label="Show one department" data-department-filter="preference-table">
         <option value="">All departments</option>
         <% departments.forEach(d => { %><option value="<%= d.code %>"><%= d.name %> (<%= d.count %>)</option><% }) %>
@@ -30,13 +31,13 @@
   <div class="card-body flush">
     <p class="search-empty" data-search-empty="preference-table" role="status" hidden>No students match this search or department.</p>
     <div class="table-wrap">
-      <table id="preference-table" class="preference-table">
+      <table id="preference-table" class="preference-table" data-pref-after="4">
         <thead>
           <tr><th class="serial">Sl No</th><th>Name</th><th>PRN</th><th>Department</th><% for (let i = 1; i <= config.maxPreferences; i++) { %><th>Preference <%= i %></th><% } %><th>Allocated course</th><th>Change</th></tr>
         </thead>
         <tbody>
           <% rows.forEach((row, index) => { const s = row.student; const unlocked = s.preferencesUnlocked === true; const result = row.allotment; %>
-          <tr data-department="<%= s.department %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
+          <% const pn = i => (row.choices[i] ? (row.choices[i].course ? row.choices[i].course.name : row.choices[i].courseId) : ''); %><tr data-pref1="<%= pn(0) %>" data-pref2="<%= pn(1) %>" data-pref3="<%= pn(2) %>" data-department="<%= s.department %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
             <td class="serial" data-serial><%= index + 1 %></td>
             <td><span class="person"><span class="avatar" aria-hidden="true"><%= initials(s.name) %></span><strong><%= s.name %></strong></span></td>
             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>

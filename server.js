@@ -13,6 +13,7 @@ const { requireAuth, requireStudent, requireAdmin, csrf } = require("./src/middl
 const { rememberAllocation, lastChange, undoAllocation, renameCourseInHistory } = require("./src/allocationHistory");
 const { allocateManually } = require("./src/manualAllocation");
 const { demandMatrix } = require("./src/demandMatrix");
+const { prefCourses } = require("./src/prefCourses");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -533,7 +534,7 @@ app.get("/admin/students", requireAdmin, (req, res) => {
   const db = readDb(req);
   const savedPrns = new Set(db.preferences.map(p => p.prn));
   const students = db.students.map(s => ({ ...s, preferencesSaved: savedPrns.has(s.prn) }));
-  res.render("admin-students", { title: "Student management", students, departments: db.departments });
+  res.render("admin-students", { title: "Student management", students, departments: db.departments, prefCourses: prefCourses(db) });
 });
 
 app.post("/admin/students", requireAdmin, loginLimiter, async (req, res) => {
@@ -879,6 +880,7 @@ app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
   res.render("admin-manual-allocation", {
     title: "Manual Course Allocation",
     students: activeStudents,
+    prefCourses: prefCourses(db),
     departments: db.departments,
     courses: courseUsage,
     undo: lastChange(db)

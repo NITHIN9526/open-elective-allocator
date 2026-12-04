@@ -43,10 +43,16 @@
   <div class="card-header">
     <h2><%= c.name %> — chosen by <%= c.students %> student<%= c.students === 1 ? "" : "s" %></h2>
     <% if (c.choosers.length) { %>
+    <div class="table-filters">
+    <select class="form-control" style="width:auto;min-width:160px" data-rank-filter="chosen-<%= c.id %>" aria-label="Show students who chose it as one preference">
+      <option value="">All preferences</option>
+      <% for (let i = 1; i <= config.maxPreferences; i++) { %><option value="<%= i %>">Preference <%= i %> only</option><% } %>
+    </select>
     <select class="form-control" style="width:auto;min-width:220px" data-dept-filter="chosen-<%= c.id %>" aria-label="Show students of one department">
       <option value="">All departments (<%= c.choosers.length %>)</option>
       <% c.byDepartment.forEach(d => { %><option value="<%= d.code %>"><%= departmentName(d.code) %> (<%= d.count %>)</option><% }) %>
     </select>
+    </div>
     <% } %>
   </div>
   <div class="card-body flush">
@@ -58,7 +64,7 @@
         <thead><tr><th>Sl No</th><th>PRN</th><th>Student</th><th>Department</th><th>Chosen as</th></tr></thead>
         <tbody>
           <% c.choosers.forEach((s, i) => { %>
-          <tr data-dept="<%= s.department %>"><td data-sl><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td><td><%= departmentName(s.department) %></td><td>Preference <%= s.rank %></td></tr>
+          <tr data-dept="<%= s.department %>" data-rank="<%= s.rank %>"><td data-sl><%= i + 1 %></td><td><code><%= s.prn %></code></td><td><strong><%= s.name %></strong></td><td><%= departmentName(s.department) %></td><td>Preference <%= s.rank %></td></tr>
           <% }) %>
         </tbody>
       </table>
@@ -70,17 +76,22 @@
 
 
 <script>
-  // Department dropdown: show only that department's students; Sl No is renumbered.
+  // Preference and department dropdowns: show only matching students; Sl No is renumbered.
   document.querySelectorAll('select[data-dept-filter]').forEach(function (select) {
-    select.addEventListener('change', function () {
-      var table = document.getElementById(select.getAttribute('data-dept-filter'));
+    var id = select.getAttribute('data-dept-filter');
+    var rank = document.querySelector('select[data-rank-filter="' + id + '"]');
+    function apply() {
+      var table = document.getElementById(id);
       var n = 0;
       table.querySelectorAll('tbody tr').forEach(function (row) {
-        var show = !select.value || row.getAttribute('data-dept') === select.value;
+        var show = (!select.value || row.getAttribute('data-dept') === select.value) &&
+          (!rank || !rank.value || row.getAttribute('data-rank') === rank.value);
         row.hidden = !show;
         if (show) row.querySelector('[data-sl]').textContent = ++n;
       });
-    });
+    }
+    select.addEventListener('change', apply);
+    if (rank) rank.addEventListener('change', apply);
   });
 </script>
 

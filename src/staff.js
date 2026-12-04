@@ -5,6 +5,7 @@ const bcrypt = require("bcryptjs");
 const XLSX = require("xlsx");
 const config = require("./config");
 const { allotmentSummary, finalStatus } = require("./allotmentSummary");
+const { demandMatrix } = require("./demandMatrix");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
@@ -382,7 +383,7 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
   app.get("/staff/allotment", requireStaff, requireHodPermission("allocate"), (req, res) => {
     const member = req.staffMember;
     const db = readDb(req);
-    res.render("staff-allotment", { title: "Allotment", member, allocation: allocationPage(db, member), submitted: finalStatus(db, member.department) });
+    res.render("staff-allotment", { title: "Allotment", member, allocation: allocationPage(db, member), submitted: finalStatus(db, member.department), demand: demandMatrix(db) });
   });
 
   // Final submit: only after this can the department's students see their allotted course.

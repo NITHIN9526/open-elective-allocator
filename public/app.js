@@ -91,6 +91,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const department = document.querySelector(`[data-department-filter="${tableId}"]`);
     const count = document.querySelector(`[data-search-count="${tableId}"]`);
     const status = document.querySelector(`[data-status-filter="${tableId}"]`);
+    // "Preference" dropdown: only students who saved that preference, grouped by the course they chose
+    const pref = document.querySelector(`[data-preference-filter="${tableId}"]`);
+    const body = table.tBodies[0];
+    Array.from(body.rows).forEach((row, i) => { row.dataset.order = i; });
+    let prefColumn = false;
+    const showPrefColumn = (number, rows) => {
+      const at = Number(table.dataset.prefAfter || 2);
+      if (!prefColumn) {
+        const head = table.tHead.rows[0];
+        const th = document.createElement('th'); th.className = 'pref-col'; th.textContent = 'Chosen course';
+        head.insertBefore(th, head.cells[at] || null);
+        rows.forEach(row => { const td = row.insertCell(Math.min(at, row.cells.length)); td.className = 'pref-col'; td.dataset.label = 'Chosen course'; td.dataset.wide = ''; });
+        prefColumn = true;
+      }
+      table.querySelectorAll('.pref-col').forEach(cell => { cell.hidden = !number; });
+      rows.forEach(row => { const td = row.querySelector('td.pref-col'); if (td) td.textContent = number ? (row.dataset['pref' + number] || '') : ''; });
+    };
     // The chosen department is remembered, so it stays selected after a button reloads the page
     const memory = `department:${tableId}`;
     if (department) {
@@ -101,23 +118,33 @@ document.addEventListener('DOMContentLoaded', () => {
       const q = tidy(input.value);
       const code = department ? department.value : '';
       const prefs = status ? status.value : '';
+      const number = pref ? pref.value : '';
+      const allRows = Array.from(body.rows);
+      if (pref) {
+        if (number || prefColumn) showPrefColumn(number, allRows);
+        // Sorted by the chosen course, then in the original order; cleared = original order
+        allRows.sort((a, b) => (number ? (a.dataset['pref' + number] || '\uffff').localeCompare(b.dataset['pref' + number] || '\uffff') : 0) || a.dataset.order - b.dataset.order)
+          .forEach(row => body.appendChild(row));
+      }
       let shown = 0;
-      table.querySelectorAll('tbody tr').forEach(row => {
+      Array.from(body.rows).forEach(row => {
         // Rows with data-search are matched on those details only, not on button or status text
         const match = (!q || tidy(row.dataset.search ?? row.textContent).includes(q)) &&
           (!code || row.dataset.department === code) &&
-          (!prefs || row.dataset.prefs === prefs);
+          (!prefs || row.dataset.prefs === prefs) &&
+          (!number || row.dataset['pref' + number]);
         row.style.display = match ? '' : 'none';
         if (match) shown++;
         // Serial numbers always run 1, 2, 3 down the rows on screen
         const serial = row.querySelector('[data-serial]');
         if (match && serial) serial.textContent = shown;
       });
-      if (emptyMessage) emptyMessage.hidden = (!q && !code && !prefs) || shown > 0;
+      if (emptyMessage) emptyMessage.hidden = (!q && !code && !prefs && !number) || shown > 0;
       if (count) count.textContent = shown;
     };
     input.addEventListener('input', filterRows);
     if (status) status.addEventListener('change', filterRows);
+    if (pref) pref.addEventListener('change', filterRows);
     if (department) department.addEventListener('change', () => {
       try { sessionStorage.setItem(memory, department.value); } catch (error) { /* storage unavailable */ }
       filterRows();

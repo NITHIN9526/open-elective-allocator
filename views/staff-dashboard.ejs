@@ -7,9 +7,12 @@
     <p class="text-muted"><%= greeting() %>, <%= member.name %>. Here are your department's semester <%= semester %> students<%= allocation ? '.' : ' (view only).' %></p>
   </div>
   <% if (columns.length) { %>
-  <div class="search-box">
-    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
-    <input type="text" placeholder="Search students..." data-search-target="staff-students">
+  <div class="table-filters">
+    <% if (columns.includes("Preference 1")) { %><%- include("partials/pref-filter", { tableId: "staff-students", config }) %><% } %>
+    <div class="search-box">
+      <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+      <input type="text" placeholder="Search students..." data-search-target="staff-students">
+    </div>
   </div>
   <% } %>
 </div>
@@ -133,7 +136,7 @@
         <div class="empty">No students here yet. They will appear once the administrator adds them.</div>
       <% } else { %>
       <div class="table-wrap">
-        <table id="staff-students">
+        <table id="staff-students" data-pref-after="3">
           <thead><tr>
             <th>Sl No</th><% columns.forEach((column, i) => { %><th><%= column %></th><% if (pick && i === lastPref) { %><th>Not allocated</th><% } %><% }) %>
             <% if (allocation && showCurrent) { %><th>Current course</th><% } %>
@@ -147,7 +150,7 @@
           </tr>
           <% } %></thead>
           <tbody>
-            <% rows.forEach((row, index) => { const a = byPrn.get(row[0]); %><tr data-search="<%= row[0] + ' | ' + row[1] %>">
+            <% rows.forEach((row, index) => { const a = byPrn.get(row[0]); %><% const pn = n => { const i = columns.indexOf('Preference ' + n); const v = i >= 0 ? row[i] : null; return Array.isArray(v) && v.length ? v[0] : ''; }; %><tr data-pref1="<%= pn(1) %>" data-pref2="<%= pn(2) %>" data-pref3="<%= pn(3) %>" data-search="<%= row[0] + ' | ' + row[1] %>">
               <td data-serial><%= index + 1 %></td><% row.forEach((value, i) => { const rank = pick && prefCols.includes(i) ? Number(columns[i].replace("Preference ", "")) : 0;
                 const choice = rank && a ? a.choices.find(c => c.rank === rank) : null;
                 const canPick = choice && openIds.includes(choice.id);

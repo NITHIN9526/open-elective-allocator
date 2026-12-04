@@ -27,6 +27,7 @@
   <div class="card-header">
     <h2>Students (<span data-search-count="students-table"><%= students.length %></span>)</h2>
     <div class="table-filters">
+      <%- include("partials/pref-filter", { tableId: "students-table", config }) %>
       <select class="department-filter" aria-label="Filter by preferences status" data-status-filter="students-table">
         <option value="">All preferences (<%= students.length %>)</option>
         <option value="saved">Saved (<%= students.filter(x => x.preferencesSaved).length %>)</option>
@@ -45,7 +46,7 @@
   <div class="card-body flush">
     <p class="search-empty" data-search-empty="students-table" role="status" hidden>No student matches that department, name, PRN or admission number.</p>
     <div class="table-wrap">
-      <table id="students-table">
+      <table id="students-table" data-pref-after="5">
         <thead>
           <tr>
             <th class="serial">Sl No</th><th>PRN</th><th>Admission No.</th><th>Name</th><th>Department</th><th>CGPA</th>
@@ -54,7 +55,7 @@
         </thead>
         <tbody>
           <% students.forEach((s, index) => { %>
-          <tr data-department="<%= s.department %>" data-prefs="<%= s.preferencesSaved ? 'saved' : 'not-saved' %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
+          <% const pc = prefCourses[s.prn] || []; %><tr data-pref1="<%= pc[0] || '' %>" data-pref2="<%= pc[1] || '' %>" data-pref3="<%= pc[2] || '' %>" data-department="<%= s.department %>" data-prefs="<%= s.preferencesSaved ? 'saved' : 'not-saved' %>" data-search="<%= [s.name, s.prn, s.admissionNo].filter(Boolean).join(' | ') %>">
             <td class="serial" data-serial><%= index + 1 %></td>
             <td><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.prn %></code></td>
             <td><% if (s.admissionNo) { %><code style="font-size:12px;background:var(--gray-100);padding:3px 7px;border-radius:4px;"><%= s.admissionNo %></code><% } else { %><span class="text-muted">Not added</span><% } %></td>
