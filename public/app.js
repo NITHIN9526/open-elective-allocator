@@ -67,6 +67,65 @@ document.addEventListener('DOMContentLoaded', () => {
     showDemand();
   }
 
+  /* --- Pie chart: seats of one course, split by department --- */
+  document.querySelectorAll('[data-pie]').forEach(root => {
+    const dataNode = root.querySelector('[data-pie-data]');
+    const select = root.querySelector('[data-pie-select]');
+    if (!dataNode || !select) return;
+    const courses = JSON.parse(dataNode.textContent);
+    const figure = root.querySelector('[data-pie-figure]');
+    const title = root.querySelector('[data-pie-title]');
+    const legend = root.querySelector('[data-pie-legend]');
+    const NS = 'http://www.w3.org/2000/svg';
+    const make = (name, attrs) => { const el = document.createElementNS(NS, name); Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k])); return el; };
+    const point = (angle, r) => [120 + r * Math.sin(angle), 120 - r * Math.cos(angle)];
+    const draw = () => {
+      const course = courses[Number(select.value)] || courses[0];
+      // Whole circle = capacity (or the seats taken, if somehow more than capacity); the rest is free
+      const whole = Math.max(course.capacity, course.total, 1);
+      const parts = course.slices.map(s => ({ label: s.code, name: s.name, count: s.count, color: s.color, tag: s.final ? 'Final' : 'Draft' }));
+      if (course.left > 0) parts.push({ label: 'Free', name: 'Free seats', count: course.left, color: '#e3e8e4', tag: '' });
+      const svg = make('svg', { viewBox: '0 0 240 240', width: '240', height: '240', focusable: 'false' });
+      let start = 0;
+      parts.forEach(part => {
+        const share = part.count / whole;
+        const end = start + share * 2 * Math.PI;
+        const tip = part.name + ': ' + part.count + (part.tag ? ' (' + part.tag + ')' : '');
+        let shape;
+        if (share >= 0.9999) shape = make('circle', { cx: 120, cy: 120, r: 110, fill: part.color });
+        else {
+          const [x1, y1] = point(start, 110), [x2, y2] = point(end, 110);
+          shape = make('path', { d: 'M120 120 L' + x1 + ' ' + y1 + ' A110 110 0 ' + (end - start > Math.PI ? 1 : 0) + ' 1 ' + x2 + ' ' + y2 + ' Z', fill: part.color });
+        }
+        shape.setAttribute('stroke', '#fff'); shape.setAttribute('stroke-width', '2');
+        const titleEl = make('title', {}); titleEl.textContent = tip; shape.appendChild(titleEl);
+        svg.appendChild(shape);
+        if (share >= 0.07 && share < 0.9999) {
+          const [tx, ty] = point((start + end) / 2, 72);
+          const label = make('text', { x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': '15', 'font-weight': '700', fill: part.label === 'Free' || part.color === '#ffd166' ? '#39463e' : '#fff' });
+          label.textContent = part.count; svg.appendChild(label);
+        }
+        start = end;
+      });
+      figure.replaceChildren(svg);
+      title.textContent = course.name + ' — capacity ' + course.capacity + ', allotted ' + course.total + ', free ' + course.left;
+      legend.replaceChildren(...parts.map(part => {
+        const li = document.createElement('li');
+        const swatch = document.createElement('span'); swatch.className = 'pie-swatch'; swatch.style.background = part.color;
+        const text = document.createElement('span');
+        const percent = Math.round(part.count / whole * 100);
+        text.innerHTML = '';
+        const strong = document.createElement('strong'); strong.textContent = part.label === 'Free' ? 'Free seats' : part.label;
+        text.append(strong, ' — ' + part.count + (part.label === 'Free' ? ' seat' + (part.count === 1 ? '' : 's') : ' student' + (part.count === 1 ? '' : 's')) + ' (' + percent + '%)');
+        if (part.tag) { const tag = document.createElement('small'); tag.textContent = ' ' + part.tag + ' · ' + part.name; text.append(tag); }
+        li.append(swatch, text);
+        return li;
+      }));
+    };
+    select.addEventListener('change', draw);
+    draw();
+  });
+
   /* --- On phones each table row is shown as a card, so cells need their column name --- */
   document.querySelectorAll('.table-wrap table').forEach(table => {
     const labels = Array.from(table.querySelectorAll('thead tr:first-child th')).map(th => th.textContent.trim());

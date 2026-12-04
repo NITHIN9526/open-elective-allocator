@@ -28,6 +28,8 @@
   </div>
 </div>
 
+<%- include("partials/course-pie", { summary, heading: "Seats by course and department" }) %>
+
 <div class="card">
   <div class="card-header">
     <h2>Active students (<span data-search-count="manual-table"><%= students.length %></span>)</h2>

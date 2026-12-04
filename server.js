@@ -527,7 +527,7 @@ app.get("/admin", requireAdmin, (req, res) => {
     };
   });
 
-  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, demand: demandMatrix(db), undo: lastChange(db) });
+  res.render("admin-dashboard", { title: "Admin dashboard", db, stats, deptStats, courseStats, summary: allotmentSummary(db), demand: demandMatrix(db), undo: lastChange(db) });
 });
 
 app.get("/admin/students", requireAdmin, (req, res) => {
@@ -880,6 +880,7 @@ app.get("/admin/manual-allocation", requireAdmin, (req, res) => {
   res.render("admin-manual-allocation", {
     title: "Manual Course Allocation",
     students: activeStudents,
+    summary: allotmentSummary(db),
     prefCourses: prefCourses(db),
     departments: db.departments,
     courses: courseUsage,

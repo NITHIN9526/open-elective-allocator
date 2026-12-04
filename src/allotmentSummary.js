@@ -1,5 +1,7 @@
 // Course-wise allotment counts per department. "Draft" = the student's department has not been
 // final-submitted by its HOD yet (students cannot see those allotments); "Final" = it has.
+// One fixed colour per department (same department, same colour on every page).
+const PALETTE = ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#073b4c", "#7b5ea7", "#f4845f", "#8d99ae", "#a3b18a", "#c9184a"];
 const SEATED = ["PROPOSED", "APPROVED"];
 
 function finalStatus(db, department) {
@@ -11,7 +13,7 @@ function allotmentSummary(db, onlyOfferedBy) {
   const codes = [...new Set([...db.departments.map(d => d.code), ...deptOf.values()])].filter(Boolean);
   const departments = codes.map(code => {
     const done = finalStatus(db, code);
-    return { code, name: (db.departments.find(d => d.code === code) || {}).name || code, final: Boolean(done), at: done ? done.at : null };
+    return { code, name: (db.departments.find(d => d.code === code) || {}).name || code, final: Boolean(done), at: done ? done.at : null, color: PALETTE[codes.indexOf(code) % PALETTE.length] };
   });
   const position = code => (codes.indexOf(code) + 1) || codes.length + 1;
   const courses = db.courses.filter(c => !onlyOfferedBy || c.offeredBy === onlyOfferedBy)

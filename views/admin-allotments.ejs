@@ -12,6 +12,7 @@
 
 <div class="card mb-md"><div class="card-body" style="max-width:520px;"><%- include("partials/undo-allocation") %></div></div>
 
+<%- include("partials/course-pie", { summary, heading: "Seats by course and department" }) %>
 <%- include("partials/allotment-summary", { summary, heading: "Course-wise allotment by department" }) %>
 
 <% if (!rows.length) { %>

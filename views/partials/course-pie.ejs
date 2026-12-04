@@ -1,0 +1,31 @@
+<% const pieCourses = summary.rows.map(r => ({
+  id: r.id, name: r.name, offeredBy: r.offeredBy, capacity: r.capacity, total: r.total, left: r.left,
+  slices: summary.departments.map((d, i) => ({ code: d.code, name: d.name, final: d.final, color: d.color, count: r.counts[i] })).filter(x => x.count > 0)
+})); %>
+<div class="card mb-md course-pie" data-pie>
+  <div class="card-header">
+    <h2><%= heading %></h2>
+    <% if (pieCourses.length) { %>
+    <div class="table-filters">
+      <select class="department-filter" data-pie-select aria-label="Choose a course">
+        <% pieCourses.forEach((c, i) => { %><option value="<%= i %>"><%= c.name %> (<%= c.offeredBy %>)</option><% }) %>
+      </select>
+    </div>
+    <% } %>
+  </div>
+  <div class="card-body">
+    <% if (!pieCourses.length) { %>
+      <div class="empty text-sm">No courses yet.</div>
+    <% } else { %>
+    <script type="application/json" data-pie-data><%- JSON.stringify(pieCourses).replace(/</g, "\\u003c") %></script>
+    <div class="pie-layout">
+      <div class="pie-figure" data-pie-figure role="img" aria-label="Pie chart of seats taken in the chosen course, by department"></div>
+      <div class="pie-side">
+        <p class="pie-title" data-pie-title></p>
+        <ul class="pie-legend" data-pie-legend></ul>
+        <p class="text-muted text-sm" style="margin:10px 0 0;">The whole circle is the course's capacity. Each colour is a department's students allotted so far; a department marked Draft has not been final-submitted yet.</p>
+      </div>
+    </div>
+    <% } %>
+  </div>
+</div>
