@@ -1,6 +1,7 @@
 const express = require("express");
 const multer = require("multer");
 const XLSX = require("xlsx");
+const { buildXlsx } = require("./xlsxTable");
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const { defaultStudentPassword } = require("./config");
@@ -201,10 +202,8 @@ router.get("/export", (req, res) => {
     res.setHeader("Content-Disposition", 'attachment; filename="open-elective-students-' + stamp + '.csv"');
     return res.send("\uFEFF" + csv);
   }
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
-  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  const headers = Object.keys(rows[0] || { PRN: "", Student_Name: "", Department: "" });
+  const buffer = buildXlsx("Students", headers, rows.map(row => headers.map(key => row[key])));
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", 'attachment; filename="open-elective-students-' + stamp + '.xlsx"');
   res.send(buffer);

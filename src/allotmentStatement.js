@@ -1,7 +1,7 @@
 // The allotment statement: one row per student with the course they were allotted.
 // Columns: Roll No, PRN, Name of the Student, Department, Allotted Course (with the offering department's code).
 // Only departments whose HOD has pressed "Final submit" can be downloaded.
-const XLSX = require("xlsx");
+const { buildXlsx } = require("./xlsxTable");
 const { finalStatus } = require("./allotmentSummary");
 const { safeCell } = require("./studentImportExport");
 
@@ -32,21 +32,21 @@ function statementRows(db, codes) {
 }
 
 // Sends the statement as an Excel or CSV download.
-function sendStatement(res, rows, format, baseName) {
+// A HOD gets Roll No, PRN, Name and Allotted Course only (no Department column).
+const HOD_COLUMNS = ["Roll No", "PRN", "Name of the Student", "Allotted Course"];
+const forHod = rows => rows.map(r => [r[0], r[1], r[2], r[4]]);
+
+function sendStatement(res, rows, format, baseName, columns = COLUMNS) {
   const stamp = new Date().toISOString().slice(0, 10);
   const fileName = "allotment-statement-" + baseName + "-" + stamp + "." + format;
   res.setHeader("Content-Disposition", 'attachment; filename="' + fileName + '"');
   if (format === "csv") {
     const quote = value => '"' + safeCell(value).replace(/"/g, '""') + '"';
     res.type("text/csv; charset=utf-8");
-    return res.send("\uFEFF" + [COLUMNS, ...rows].map(row => row.map(quote).join(",")).join("\r\n"));
+    return res.send("\uFEFF" + [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n"));
   }
-  const sheet = XLSX.utils.aoa_to_sheet([COLUMNS, ...rows]);
-  sheet["!cols"] = [{ wch: 10 }, { wch: 14 }, { wch: 30 }, { wch: 36 }, { wch: 40 }];
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, "Allotment");
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.send(XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }));
+  res.send(buildXlsx("Allotment", columns, rows));
 }
 
-module.exports = { COLUMNS, finalDepartments, statementRows, sendStatement };
+module.exports = { COLUMNS, HOD_COLUMNS, forHod, finalDepartments, statementRows, sendStatement };

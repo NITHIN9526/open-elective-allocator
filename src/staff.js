@@ -2,13 +2,13 @@
 // Everything is view-only, except that an HOD may be allowed to allocate courses.
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
-const XLSX = require("xlsx");
+const { buildXlsx } = require("./xlsxTable");
 const config = require("./config");
 const { allotmentSummary, finalStatus } = require("./allotmentSummary");
 const { requireAdmin } = require("./middleware");
 const { readDb, writeDb, audit } = require("./store");
 const { safeCell } = require("./studentImportExport");
-const { finalDepartments, statementRows, sendStatement } = require("./allotmentStatement");
+const { finalDepartments, statementRows, sendStatement, HOD_COLUMNS, forHod } = require("./allotmentStatement");
 const { allocateByChoices, allocateManually, allocateFirstPreferences, allocateToCourse, seatsTaken, holdsSeat, highDemand, departmentSeats } = require("./manualAllocation");
 
 const ROLES = { HOD: "HOD", TUTOR: "Tutor" };
@@ -479,7 +479,7 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     const format = req.body.format === "csv" ? "csv" : "xlsx";
     audit(db, member.username, "ALLOTMENT_STATEMENT_DOWNLOAD", member.department + " (" + format + ")");
     writeDb(db);
-    sendStatement(res, statementRows(db, [member.department]), format, member.department);
+    sendStatement(res, forHod(statementRows(db, [member.department])), format, member.department, HOD_COLUMNS);
   });
 
   // Administrator: every department that has been final-submitted, or one of them (department=CM).
@@ -501,10 +501,14 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
   app.post("/staff/export", requireStaff, (req, res) => {
     const db = readDb(req);
     const member = req.staffMember;
-    const { columns, rows } = staffTable(db, member);
-    if (!member.permissions.download || !columns.length) {
+    const table = staffTable(db, member);
+    if (!member.permissions.download || !table.columns.length) {
       return res.status(403).render("error", { title: "Access denied", message: "You do not have permission to download this data." });
     }
+    // An HOD's student download has only Roll No, PRN, Name and Allotted Course.
+    const isHod = member.role === "HOD";
+    const columns = isHod ? HOD_COLUMNS : table.columns;
+    const rows = isHod ? forHod(statementRows(db, [member.department])) : table.rows;
     const format = req.body.format === "csv" ? "csv" : "xlsx";
     const fileName = "students-" + member.department + "-" + new Date().toISOString().slice(0, 10) + "." + format;
     audit(db, member.username, "STAFF_EXPORT", member.department + " (" + format + ")");
@@ -514,11 +518,9 @@ module.exports = function registerStaffRoutes(app, { loginLimiter, flash }) {
     if (format === "csv") {
       const quote = value => '"' + safeCell(value).replace(/"/g, '""') + '"';
       res.type("text/csv; charset=utf-8");
-      return res.send("﻿" + [columns, ...rows.map(flat)].map(row => row.map(quote).join(",")).join("\r\n"));
+      return res.send("\uFEFF" + [columns, ...rows.map(flat)].map(row => row.map(quote).join(",")).join("\r\n"));
     }
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns, ...rows.map(flat)]), "Students");
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.send(XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }));
+    res.send(buildXlsx("Students", columns, rows.map(flat)));
   });
 };
