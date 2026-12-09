@@ -7,18 +7,6 @@
     <h1><%= departmentName(member.department) %></h1>
     <p class="text-muted">Each student's allotted course. Change a course in the list and press Save.</p>
   </div>
-  <div class="table-filters">
-    <% if (allocation.showChoices) { %><%- include("partials/pref-filter", { tableId: "allotment-table", config }) %><% } %>
-    <select class="department-filter" aria-label="Show students by allotment" data-status-filter="allotment-table" data-remember>
-      <option value="">All students</option>
-      <option value="not-allocated">Not allocated (<%= notAllottedNow %>)</option>
-      <option value="allocated">Allocated (<%= allottedNow %>)</option>
-    </select>
-    <div class="search-box">
-      <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
-      <input type="text" placeholder="Search students..." data-search-target="allotment-table">
-    </div>
-  </div>
 </div>
 
 <% const haveCourse = allocation.students.filter(x => x.current).length; %>
@@ -54,6 +42,20 @@
 </div>
 
 <%- include("partials/course-pie", { summary, heading: "Seats by course and department" }) %>
+
+<div class="table-filters allotment-filters">
+  <% if (allocation.showChoices) { %><%- include("partials/pref-filter", { tableId: "allotment-table", config }) %><% } %>
+  <select class="department-filter" aria-label="Show students by allotment" data-status-filter="allotment-table" data-remember>
+    <option value="">All students</option>
+    <option value="not-allocated">Not allocated (<%= notAllottedNow %>)</option>
+    <option value="allocated">Allocated (<%= allottedNow %>)</option>
+  </select>
+  <div class="search-box">
+    <span class="search-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg></span>
+    <input type="text" placeholder="Search students..." data-search-target="allotment-table">
+  </div>
+</div>
+
 
 <div class="card">
   <% if (allocation.students.length) { %>
